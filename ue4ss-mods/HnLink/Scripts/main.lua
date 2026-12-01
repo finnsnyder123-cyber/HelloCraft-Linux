@@ -831,6 +831,29 @@ local function writeFile(name, text)
     if f then f:write(text) f:close() end
 end
 
+-- Linux: hn_gfx cannot read the game's memory the way the Windows build does, so the pose itself is written every
+-- frame: hn_camera_pose.txt = "x y z pitch yaw roll fov" (Unreal units and degrees, exactly what the renderer needs).
+local POSE_FILE = "hn_camera_pose.txt"
+local poseWritten = false
+
+local function publishPose(inGame)
+    if inGame ~= 1 then
+        if poseWritten then poseWritten = false writeFile(POSE_FILE, "") end   -- back to the menus: no 3D drawing
+        return
+    end
+    local pc = playerController()
+    if not (exists(pc) and exists(pc.PlayerCameraManager)) then return end
+    local pcm = pc.PlayerCameraManager
+    local okL, loc = pcall(function() return pcm:GetCameraLocation() end)
+    local okR, rot = pcall(function() return pcm:GetCameraRotation() end)
+    local okF, fov = pcall(function() return pcm:GetFOVAngle() end)
+    if not (okL and okR and loc and rot) then return end
+    local pitch, yaw, roll = rot.Pitch or rot.X or 0, rot.Yaw or rot.Y or 0, rot.Roll or rot.Z or 0
+    writeFile(POSE_FILE, string.format("%.2f %.2f %.2f %.3f %.3f %.3f %.3f\n",
+        loc.X or 0, loc.Y or 0, loc.Z or 0, pitch, yaw, roll, okF and fov or 90))
+    poseWritten = true
+end
+
 local function publishCamera(inGame)
     if camFailed then return end
     local addr = 0
@@ -2845,6 +2868,7 @@ local function tick()
         local ok, e = pcall(publishCamera, inGame or 0)
         if not ok and not camFailed then camFailed = true log("camera publish failed: %s", tostring(e)) end
     end
+    do local ok, e = pcall(publishPose, inGame or 0) if not ok then log("camera pose publish failed: %s", tostring(e)) end end
     if inGame == 1 and now - lastTraceAt >= 0.066 then   -- ~15 traces/s is plenty for a crosshair
         lastTraceAt = now
         local ok, s = pcall(traceSurface)
