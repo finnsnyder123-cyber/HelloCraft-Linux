@@ -1,16 +1,4 @@
-# build output and generated files
-release/
-build/
-.gradle/
-node_modules/
-fabric-mod/run/
-*.log
-*.obj
-*.exp
-*.lib
-*.pdb
-
-# local settings and development leftovers
 settings.ini
-installed.txt
-notes/launch-failures/
+native/hn_gfx/build/
+protocol/build/
+fabric-mod/build/

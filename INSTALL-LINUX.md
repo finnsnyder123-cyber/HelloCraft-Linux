@@ -8,6 +8,20 @@ how to start it all. If you only want the short version, jump to [Quick start](#
 
 ---
 
+## Quick start
+
+```bash
+git clone https://github.com/finnsnyder123-cyber/HelloCraft-Linux
+cd HelloCraft-Linux
+./scripts/install_linux.sh      # finds Hello Neighbor, builds everything, installs the Lua mod
+./scripts/start_mod.sh          # starts the bridge, then the game with hn_gfx loaded
+```
+
+`install_linux.sh` tells you the one package line to run if the build tools are missing, and skips whatever is already
+in place, so running it again is always safe. `--dry-run` says what it would do; `--uninstall` takes the mod back out.
+
+---
+
 ## 1. What you need
 
 | Thing | Why | Where |
@@ -43,7 +57,8 @@ Nothing else to configure: the mod finds the bridge by itself through the folder
 
 ## 3. Build the Hello Neighbor side
 
-The Linux plugin is two shared libraries, built from `native/hn_gfx`:
+`./scripts/install_linux.sh` does this step for you. Doing it by hand: the Linux plugin is two shared libraries, built
+from `native/hn_gfx`:
 
 ```bash
 # build tools and headers (Arch / SteamOS; on Debian/Ubuntu: build-essential libgl1-mesa-dev libx11-dev libxtst-dev)
@@ -93,10 +108,12 @@ You get `protocol/build/hn_bridge`.
 The easy way - one script starts the bridge and then Hello Neighbor with the preload library set:
 
 ```bash
-scripts/start_mod.sh "/path/to/Hello Neighbor/HelloNeighbor/Binaries/Linux"
+scripts/start_mod.sh                                   # uses the folder install_linux.sh found
+scripts/start_mod.sh "/path/to/steamapps/common/Hello Neighbor"   # or say it yourself
 ```
 
-(Without the argument it looks in the default Steam folder; `HN_DIR=...` works too.)
+(`HN_DIR=...` works too. The script needs the game's **Linux** build - if Steam only downloaded the Windows one, set
+Hello Neighbor's Properties → Compatibility → *Steam Linux Runtime* once.)
 
 Then start Minecraft from Prism Launcher, join any single-player world, and switch back to Hello Neighbor. The order
 does not matter much: the bridge keeps both ends waiting until the other side appears.
@@ -107,12 +124,12 @@ Doing it by hand instead:
 # terminal 1
 protocol/build/hn_bridge
 
-# terminal 2
-cd "<game>/Binaries/Linux"
-LD_PRELOAD="$PWD/../../../native/hn_gfx/build/hn_preload.so" \
-HN_GFX_LIB="$PWD/../../../native/hn_gfx/build/hn_gfx.so" \
+# terminal 2 - from the game's folder (the one with HelloNeighbor/ inside), where the mod's files live
+cd "/path/to/steamapps/common/Hello Neighbor"
+LD_PRELOAD="/path/to/HelloCraft-Linux/native/hn_gfx/build/hn_preload.so" \
+HN_GFX_LIB="/path/to/HelloCraft-Linux/native/hn_gfx/build/hn_gfx.so" \
 HN_GFX_DIR="$PWD" \
-./HelloNeighbor-Linux-Shipping
+./HelloNeighbor/Binaries/Linux/HelloNeighbor-Linux-Shipping
 ```
 
 ---
@@ -176,6 +193,11 @@ native/hn_gfx/tests/run_harness.sh                         # hn_gfx against a pr
 
 ## 9. Uninstall
 
-Delete `ue4ss/Mods/HnLink` from the game folder, remove `hn_gfx.so` / `hn_preload.so` if you copied them anywhere, and
-remove the HelloCraft jar from the Prism instance. The shared files in `$XDG_RUNTIME_DIR/hellocraft/` are temporary and
-disappear with your session.
+```bash
+./scripts/install_linux.sh --uninstall        # add --dry-run first to see the list
+```
+
+It removes `ue4ss/Mods/HnLink`, the `HnLink` line in `mods.txt`, the mod's small files and logs next to the game, and
+`settings.ini` - and nothing else. The built libraries stay in `native/hn_gfx/build` (delete them yourself if you want
+them gone), and you remove the HelloCraft jar from the Prism instance by hand. The shared files in
+`$XDG_RUNTIME_DIR/hellocraft/` are temporary and disappear with your session.
