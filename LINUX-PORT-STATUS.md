@@ -39,6 +39,21 @@ depth buffer and blitted into the frame: they hide each other, but not the game'
 the layer off entirely. The camera pose is read from `hn_camera_pose.txt` (written by HnLink) instead of the game's
 memory, which Linux cannot read the Windows way.
 
+## Running it: Proton, because the game has no Linux build
+
+Hello Neighbor's Steam listing (appid 521890) is Windows-only - there is no native Linux binary. So on Linux the game
+runs under Proton, and the port is arranged around that:
+
+| Piece | File | What it does |
+|---|---|---|
+| Proton launcher | `scripts/start_proton.sh` | finds the game and a Proton, copies `hn_preload.so` into `Binaries/Win64`, sets `PROTON_USE_WINED3D=1`, `WINEDLLOVERRIDES="hn_preload.so=n,b"`, `HNCRAFT_RUNTIME_DIR`, starts the bridge then the game |
+| Wine window filter | `hn_preload.c` (`HN_GFX_EXCLUDE`) | never draws Minecraft's HUD into Wine's own windows (explorer, desktop, IME) |
+| Shared folder | `HNCRAFT_RUNTIME_DIR` (`hn_platform.h`, `hn_shm_linux.h`, `hn_pipe.h`) | the game is inside Proton (its own `/tmp` and `XDG_RUNTIME_DIR`), the bridge is on the host: both are pointed at one folder the user owns |
+
+`PROTON_USE_WINED3D=1` is the setting that matters: wined3d translates the game's Direct3D 11 to **OpenGL**, so its
+presents arrive as `glXSwapBuffers` and hn_gfx can hook them. Proton's default DXVK path (D3D11 -> Vulkan) produces no
+GLX at all.
+
 ## Not done yet
 
 1. **C++ compilation could not be verified on this machine**: g++ 16.1.1 is installed but the system C library

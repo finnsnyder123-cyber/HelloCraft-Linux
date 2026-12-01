@@ -26,14 +26,20 @@
 
 namespace hnpipe {
 
-/** Connects to a pipe someone is listening on (the client side of Conn). -1 / invalid on Windows: use CreateFileA. */
 #ifndef _WIN32
+/** The folder the sockets live in: $HNCRAFT_RUNTIME_DIR, else runtimeDir() (see hn_platform.h). */
+inline const char* socketDir() {
+    const char* env = std::getenv("HNCRAFT_RUNTIME_DIR");
+    return (env && *env) ? env : runtimeDir();
+}
+
+/** Connects to a pipe someone is listening on (the client side of Conn). -1 / invalid on Windows: use CreateFileA. */
 inline int connectUnix(const std::string& name) {
     int fd = ::socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
     if (fd < 0) return -1;
     sockaddr_un addr{};
     addr.sun_family = AF_UNIX;
-    std::snprintf(addr.sun_path, sizeof(addr.sun_path), "%s/%s", runtimeDir(), name.c_str());
+    std::snprintf(addr.sun_path, sizeof(addr.sun_path), "%s/%s", socketDir(), name.c_str());
     if (::connect(fd, (sockaddr*)&addr, sizeof(addr)) != 0) { ::close(fd); return -1; }
     return fd;
 }
@@ -139,8 +145,8 @@ public:
         return conn_.valid();
 #else
         char path[sizeof(sockaddr_un::sun_path)];
-        std::snprintf(path, sizeof(path), "%s/%s", runtimeDir(), name.c_str());
-        mkdir(runtimeDir(), 0700);
+        std::snprintf(path, sizeof(path), "%s/%s", socketDir(), name.c_str());
+        mkdir(socketDir(), 0700);
         ::unlink(path);   // a socket left by an earlier run
         fd_ = ::socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
         if (fd_ < 0) return false;

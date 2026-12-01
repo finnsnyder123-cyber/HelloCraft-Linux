@@ -29,8 +29,12 @@ struct Shm {
     bool open(const char* name, size_t bytes_) {
         bytes = bytes_;
         char path[640];
-        std::snprintf(path, sizeof(path), "%s/%s", runtimeDir(), fileName(name));
-        mkdir(runtimeDir(), 0700);   // ours only: nothing else can create the names inside
+        // The folder can be pointed at another one with HNCRAFT_RUNTIME_DIR: the game runs under Proton while the
+        // bridge runs on the host, and the two only share a folder the user owns on the host side.
+        const char* dir = std::getenv("HNCRAFT_RUNTIME_DIR");
+        if (!dir || !*dir) dir = runtimeDir();
+        std::snprintf(path, sizeof(path), "%s/%s", dir, fileName(name));
+        mkdir(dir, 0700);   // ours only: nothing else can create the names inside
         fd = ::open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
         if (fd < 0) return false;
         struct stat st{};

@@ -14,7 +14,7 @@ how to start it all. If you only want the short version, jump to [Quick start](#
 git clone https://github.com/finnsnyder123-cyber/HelloCraft-Linux
 cd HelloCraft-Linux
 ./scripts/install_linux.sh      # finds Hello Neighbor, builds everything, installs the Lua mod
-./scripts/start_mod.sh          # starts the bridge, then the game with hn_gfx loaded
+./scripts/start_proton.sh       # starts the bridge, then Hello Neighbor under Proton with hn_gfx loaded
 ```
 
 `install_linux.sh` tells you the one package line to run if the build tools are missing, and skips whatever is already
@@ -34,8 +34,15 @@ in place, so running it again is always safe. `--dry-run` says what it would do;
 | A C++ toolchain + X11 headers | only to *build* hn_gfx; the mod is source-only for now | see step 3 |
 
 This port was written and checked on **SteamOS / Arch** (Steam Deck in desktop mode). It should work on any recent
-glibc distribution with X11. **Wayland note:** Hello Neighbor's Linux build is an X11/GLX game. It runs through
-XWayland, which this port talks to, so it works - but start the game with Proton **off** (the native Linux build).
+glibc distribution with X11.
+
+**Hello Neighbor has no Linux build.** Steam's listing for the game (`appid 521890`) is Windows-only, and there is no
+native Linux binary to install the mod into. So on Linux the game runs under **Proton**, and the port rides along:
+`start_proton.sh` starts the game through Proton with Proton's OpenGL renderer (wined3d), puts `hn_preload.so` where
+Wine's loader picks it up, and the rest is the same as on Windows - Minecraft's overlay is drawn on the game's GLX
+frames. Nothing in Steam, in the game's files or in Proton is patched.
+
+**Wayland note:** Proton's window is an X11 (XWayland) one, which is what this port talks to, so it works.
 
 ---
 
@@ -88,15 +95,16 @@ You get `protocol/build/hn_bridge`.
 
 ## 4. Install the Lua mod into Hello Neighbor
 
-1. Install **UE4SS** into Hello Neighbor's Linux build. The game folder is usually
-   `~/.steam/steam/steamapps/common/Hello Neighbor/HelloNeighbor/Binaries/Linux`.
-   UE4SS's Linux readme explains the exact files; the important part is that `libUE4SS.so` (or the loader the release
-   ships) is preloaded or injected when the game starts, and that it creates a `ue4ss` folder with `Mods` inside the
-   `Binaries/Linux` folder.
+1. Install **UE4SS** into the game. Since the game runs under Proton, this is UE4SS's **Windows** release - the same
+   `dwmapi.dll` proxy as on a Windows PC - copied into
+   `~/.steam/steam/steamapps/common/Hello Neighbor/HelloNeighbor/Binaries/Win64`. UE4SS's readme explains the files;
+   the important part is that it creates a `ue4ss` folder with `Mods` next to the exe. (A Linux UE4SS build would only
+   be needed if the game had a native Linux build, which it does not.)
 2. Copy the mod folder:
    ```bash
-   cp -r ue4ss-mods/HnLink  "<game>/Binaries/Linux/ue4ss/Mods/HnLink"
+   cp -r ue4ss-mods/HnLink  "<game>/HelloNeighbor/Binaries/Win64/ue4ss/Mods/HnLink"
    ```
+   (`install_linux.sh` does this for you once UE4SS is there.)
 3. Add `HnLink : 1` to `ue4ss/Mods/mods.txt` (UE4SS's mod list) so it loads enabled.
 4. First start creates `hn_keys.txt`, `hn_camera.txt` and a log next to the game binary. The Lua mod's own log lines
    appear in UE4SS's console window.
@@ -112,8 +120,14 @@ scripts/start_mod.sh                                   # uses the folder install
 scripts/start_mod.sh "/path/to/steamapps/common/Hello Neighbor"   # or say it yourself
 ```
 
-(`HN_DIR=...` works too. The script needs the game's **Linux** build - if Steam only downloaded the Windows one, set
-Hello Neighbor's Properties → Compatibility → *Steam Linux Runtime* once.)
+`HN_DIR=...` works too.
+
+**On Linux this is `scripts/start_proton.sh`, not `start_mod.sh`** - the game has no Linux build, so it runs under
+Proton (see [1. What you need](#1-what-you-need) and the Proton notes in section 7).
+
+```bash
+scripts/start_proton.sh --dry-run      # says what it would start, changes nothing
+```
 
 Then start Minecraft from Prism Launcher, join any single-player world, and switch back to Hello Neighbor. The order
 does not matter much: the bridge keeps both ends waiting until the other side appears.
@@ -124,12 +138,17 @@ Doing it by hand instead:
 # terminal 1
 protocol/build/hn_bridge
 
-# terminal 2 - from the game's folder (the one with HelloNeighbor/ inside), where the mod's files live
+# terminal 2 - the game under Proton, with the plugin loaded (this is what start_proton.sh runs)
 cd "/path/to/steamapps/common/Hello Neighbor"
-LD_PRELOAD="/path/to/HelloCraft-Linux/native/hn_gfx/build/hn_preload.so" \
+HNCRAFT_RUNTIME_DIR="$XDG_RUNTIME_DIR/hellocraft" \
 HN_GFX_LIB="/path/to/HelloCraft-Linux/native/hn_gfx/build/hn_gfx.so" \
 HN_GFX_DIR="$PWD" \
-./HelloNeighbor/Binaries/Linux/HelloNeighbor-Linux-Shipping
+PROTON_USE_WINED3D=1 \
+WINEDLLOVERRIDES="hn_preload.so=n,b" \
+STEAM_COMPAT_CLIENT_INSTALL_PATH="$HOME/.steam/steam" \
+STEAM_COMPAT_DATA_PATH="$HOME/.local/share/hellocraft-proton" \
+"/path/to/Proton - Experimental/proton" run HelloNeighbor/Binaries/Win64/HelloNeighbor-Win64-Shipping.exe
+# hn_preload.so must be in that Win64 folder first: start_proton.sh copies it there
 ```
 
 ---
@@ -140,7 +159,7 @@ Look at the two log files next to the game binary:
 
 | File | What it should say |
 |---|---|
-| `hn_gfx_preload.log` | `game FBConfig: ...`, then `hn_gfx loaded from ...` and `hn_gfx attached` |
+| `hn_gfx_preload.log` | `hn_gfx loaded from ...`, then `hn_gfx attached; swaps now go through its hook` |
 | `hn_gfx.log` | `hn_gfx (Linux) loaded`, `overlay pipeline ready (GL ...)`, `overlay mapping open`, `first Minecraft frame uploaded`, `game drawable 0x...: drawing the overlay on it`, `first overlay draw` |
 | `hn_gfx.log` (input) | `input: XInput2 raw events on the root window (...)`, `input: Minecraft alive; routing on ...` |
 | UE4SS console | the HnLink mod's own lines (`link: helper started`, `link: connected`) |
@@ -165,6 +184,10 @@ Kill switches, if something misbehaves:
 * **Blocks and entities** in the 3D scene: drawn with their own depth buffer. The camera pose comes from
   `hn_camera_pose.txt`, which the Lua side must write every frame (the Windows build reads the game's memory instead;
   Linux cannot). **If that file is missing, blocks are not drawn** - see `LINUX-PORT-STATUS.md`.
+* **Proton specifics:** the game must run with Proton's OpenGL renderer (`PROTON_USE_WINED3D=1`, set by
+  `start_proton.sh`). With Proton's default Vulkan renderer (DXVK) the game never makes GLX calls, so the plugin has
+  nothing to hook. Wine also swaps a few windows that are not the game's; `HN_GFX_EXCLUDE` (default set by the script)
+  keeps the overlay off them.
 * **Not done yet:** testing Unreal's own scene depth (so blocks currently do not hide behind the game's walls), and
   the automatic installer that Windows has.
 
@@ -174,7 +197,10 @@ Kill switches, if something misbehaves:
 
 | Symptom | Look at | Likely fix |
 |---|---|---|
-| No overlay at all | `hn_gfx_preload.log` is missing | the game was started without `LD_PRELOAD` - use `scripts/start_mod.sh` |
+| No overlay at all | `hn_gfx_preload.log` is missing | started without the plugin: use `scripts/start_proton.sh` |
+| Overlay never appears under Proton, log says `no GLX swap` or nothing | Proton's renderer | `PROTON_USE_WINED3D=1` must be set (the script does it); with DXVK the game is on Vulkan |
+| `hn_preload.so` not found by Wine | `WINEDLLOVERRIDES` | it must be `hn_preload.so=n,b`, and the file must sit in `Binaries/Win64` next to the exe |
+| Minecraft's HUD drawn into a Wine popup | `HN_GFX_EXCLUDE` | add that window's title to the list (comma separated) |
 | `cannot load .../hn_gfx.so` | path in `hn_gfx_preload.log` | run `./build_linux.sh` in `native/hn_gfx`, or set `HN_GFX_LIB` to the `.so` |
 | `overlay shader failed` | `hn_gfx.log` | your GPU driver is older than OpenGL 3.3; update Mesa |
 | Overlay draws but Minecraft's frames never arrive | `hn_gfx.log` | the Fabric mod is not running, or it is a different Minecraft; restart Minecraft |

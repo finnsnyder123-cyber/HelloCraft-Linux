@@ -26,6 +26,8 @@
 #include <unistd.h>
 
 #include <GL/glx.h>
+#include <X11/Xlib.h>
+#include <X11/Xutil.h>
 
 typedef void (*SwapFn)(Display*, GLXDrawable);
 typedef Bool (*MakeCurrentFn)(Display*, GLXDrawable, GLXContext);
@@ -49,6 +51,52 @@ static int attach_tried;
 static char log_path[4096];
 static int have_log_path;
 static int frame_count;
+
+/* Wine/Proton: Hello Neighbor's Windows build runs under Proton, which translates Direct3D 11 to OpenGL (wined3d) or
+   Vulkan (DXVK). In the OpenGL case the game's presents arrive here as glXSwapBuffers on a Wine window, so the same
+   overlay works - but a few Wine windows that are not the game's are swapped too, and drawing Minecraft's HUD into
+   them would be wrong. HN_GFX_EXCLUDE names them (comma separated, case-insensitive substrings of the window title or
+   class); start_mod.sh sets the default list for Proton. */
+static char excluded[1024];
+static int excluded_read;
+
+static int window_is_excluded(Display* dpy, GLXDrawable drawable) {
+    if (!excluded_read) {
+        excluded_read = 1;
+        const char* e = getenv("HN_GFX_EXCLUDE");
+        if (e && *e) snprintf(excluded, sizeof(excluded), "%s", e);
+    }
+    if (!excluded[0] || !dpy) return 0;
+    Window w = (Window)drawable;
+    char title[512] = "", cls[512] = "";
+    XTextProperty tp;
+    if (XGetWMName(dpy, w, &tp) && tp.value && tp.nitems) {
+        snprintf(title, sizeof(title), "%s", (char*)tp.value);
+        if (tp.value) XFree(tp.value);
+    }
+    XClassHint ch;
+    if (XGetClassHint(dpy, w, &ch)) {
+        if (ch.res_name) { snprintf(cls, sizeof(cls), "%s", ch.res_name); XFree(ch.res_name); }
+        if (ch.res_class) { XFree(ch.res_class); }
+    }
+    char low[1024];
+    snprintf(low, sizeof(low), "%s %s", title, cls);
+    for (char* c = low; *c; ++c) if (*c >= 'A' && *c <= 'Z') *c = (char)(*c - 'A' + 'a');
+    const char* p = excluded;
+    while (*p) {
+        const char* comma = strchr(p, ',');
+        size_t n = comma ? (size_t)(comma - p) : strlen(p);
+        char needle[128];
+        if (n > 0 && n < sizeof(needle)) {
+            snprintf(needle, sizeof(needle), "%.*s", (int)n, p);
+            for (char* c = needle; *c; ++c) if (*c >= 'A' && *c <= 'Z') *c = (char)(*c - 'A' + 'a');
+            if (strstr(low, needle)) return 1;
+        }
+        if (!comma) break;
+        p = comma + 1;
+    }
+    return 0;
+}
 
 /* What the game is running on, read once: Unreal picks its pixel format early. */
 static int game_visual_ok, game_visual;
@@ -155,6 +203,10 @@ static void attach(void) {
 void glXSwapBuffers(Display* dpy, GLXDrawable drawable) {
     resolve();
     if (!real_swap) return;
+    if (gfx_swap && window_is_excluded(dpy, drawable)) {   /* Wine's own windows: pass straight through */
+        real_swap(dpy, drawable);
+        return;
+    }
     ++frame_count;
     if (gfx_swap) {
         gfx_swap(dpy, drawable);      /* hn_gfx draws, then calls the real swap itself */

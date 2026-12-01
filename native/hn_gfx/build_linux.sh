@@ -36,6 +36,6 @@ echo "building $B/hn_gfx.so"
 
 echo "building $B/hn_preload.so"
 "$CC" -O2 -Wall -Wextra -fPIC -fvisibility=hidden -shared \
-    hn_preload.c -o "$B/hn_preload.so" -lGL -ldl
+    hn_preload.c -o "$B/hn_preload.so" -lGL -lX11 -ldl
 
 echo "built $B/hn_gfx.so and $B/hn_preload.so"

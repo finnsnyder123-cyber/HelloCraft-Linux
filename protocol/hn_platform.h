@@ -25,11 +25,15 @@ inline const char* worldMappingName() { return "Local\\HelloNeighborMC_world_v2"
 inline const char* pipeToBridge() { return "\\\\.\\pipe\\hnmc_to_bridge"; }
 inline const char* pipeFromBridge() { return "\\\\.\\pipe\\hnmc_from_bridge"; }
 #else
-// "$XDG_RUNTIME_DIR/hellocraft/" (a 0700 folder, so the names cannot be squatted by another user).
+// "$HNCRAFT_RUNTIME_DIR" if set, else "$XDG_RUNTIME_DIR/hellocraft/" (a 0700 folder, so the names cannot be
+// squatted by another user).
 inline const char* runtimeDir() {
     static char dir[512];
     if (!dir[0]) {
-        const char* base = std::getenv("XDG_RUNTIME_DIR");
+        // HNCRAFT_RUNTIME_DIR wins: the bridge is started inside Proton's prefix (XDG_RUNTIME_DIR there is Proton's
+        // own), while the game runs on the host and cannot see that folder. start_mod.sh sets both to one folder.
+        const char* base = std::getenv("HNCRAFT_RUNTIME_DIR");
+        if (!base || !*base) base = std::getenv("XDG_RUNTIME_DIR");
         if (!base || !*base) base = "/tmp";
         std::snprintf(dir, sizeof(dir), "%s/hellocraft", base);
     }

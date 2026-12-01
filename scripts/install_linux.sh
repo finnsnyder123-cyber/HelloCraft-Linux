@@ -117,10 +117,15 @@ PDATA="$(prism_data || true)"
 [ -n "$PRISM" ] && ok "Prism Launcher: $PRISM" || warn "Prism Launcher not found (not needed to install, only to play Minecraft)"
 [ -n "$PDATA" ] && ok "Prism data: $PDATA"
 
+# Hello Neighbor is a Windows-only game (its Steam listing has no Linux build), so the normal case is Proton.
 if [ -n "$HN_BIN" ] && [ -d "$HN_BIN/HelloNeighbor/Binaries/Win64" ] && [ ! -d "$HN_BIN/HelloNeighbor/Binaries/Linux" ]; then
-    warn "this Hello Neighbor install has only the Windows build (Binaries/Win64)"
-    warn "in Steam: right-click Hello Neighbor -> Properties -> Compatibility -> force Steam Linux Runtime"
-    warn "the mod files are still installed below, so it works once the Linux build is there"
+    ok "Windows build found: it runs under Proton (Hello Neighbor has no Linux build), which is the normal case"
+    MODE="proton"
+elif [ -n "$HN_BIN" ] && [ -d "$HN_BIN/HelloNeighbor/Binaries/Linux" ]; then
+    ok "native Linux build found"
+    MODE="native"
+else
+    MODE=""
 fi
 
 # ---------------------------------------------------------------- 2. dependencies
@@ -166,7 +171,12 @@ if [ -n "$HN_BIN" ] && [ -d "$HN_BIN" ]; then
     MODS_DIR="$HN_BIN/ue4ss/Mods"
     if [ ! -d "$MODS_DIR" ]; then
         warn "UE4SS is not installed yet (no $MODS_DIR)"
-        warn "install UE4SS's Linux build into $HN_BIN first: https://github.com/UE4SS-RE/RE-UE4SS/releases"
+        if [ "${MODE:-}" = "proton" ]; then
+            warn "under Proton use UE4SS's Windows release (the same dwmapi.dll as on a Windows PC), put into"
+            warn "  $HN_BIN/HelloNeighbor/Binaries/Win64  - then run this script again to add HnLink"
+        else
+            warn "install UE4SS's Linux build into $HN_BIN first: https://github.com/UE4SS-RE/RE-UE4SS/releases"
+        fi
         warn "then run this script again to put the mod in"
     else
         run mkdir -p "$MODS_DIR/HnLink"
@@ -223,12 +233,17 @@ else
     {
         printf '# written by scripts/install_linux.sh - read by scripts/start_mod.sh\n'
         [ -n "$HN_BIN" ] && printf 'hn_dir=%s\n' "$HN_BIN"
+        [ -n "${MODE:-}" ] && printf 'mode=%s\n' "$MODE"
         [ -n "$PDATA" ] && printf 'prism_data=%s\n' "$PDATA"
     } > "$SETTINGS"
     ok "wrote $SETTINGS"
 fi
 
 step "done"
-printf '    start everything with:  %sscripts/start_mod.sh%s\n' "$C_G" "$C_0"
+if [ "${MODE:-}" = "proton" ]; then
+    printf '    start everything with:  %sscripts/start_proton.sh%s   (Hello Neighbor under Proton)\n' "$C_G" "$C_0"
+else
+    printf '    start everything with:  %sscripts/start_mod.sh%s\n' "$C_G" "$C_0"
+fi
 printf '    logs:                   <game>/hn_gfx.log and <game>/hn_gfx_preload.log\n'
 printf '    install guide:          %s/INSTALL-LINUX.md\n' "$ROOT"
