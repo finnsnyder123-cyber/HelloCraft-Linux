@@ -17,12 +17,20 @@ Download `HelloCraft-1.0.0-x86_64.AppImage` from the
 
 ```bash
 chmod +x HelloCraft-1.0.0-x86_64.AppImage
-./HelloCraft-1.0.0-x86_64.AppImage            # = install: finds Hello Neighbor, installs the mod files
+./HelloCraft-1.0.0-x86_64.AppImage            # opens the HelloCraft window (see below)
+./HelloCraft-1.0.0-x86_64.AppImage gui        # the same, explicitly
+./HelloCraft-1.0.0-x86_64.AppImage install    # finds Hello Neighbor, installs the mod files
 ./HelloCraft-1.0.0-x86_64.AppImage play       # starts the bridge, then Hello Neighbor under Proton
 ./HelloCraft-1.0.0-x86_64.AppImage verify     # checks the bundled libraries, bridge, Lua mod and X11/GL
 ./HelloCraft-1.0.0-x86_64.AppImage doctor     # what this machine has: game, Proton, Prism, Java, X11
 ./HelloCraft-1.0.0-x86_64.AppImage uninstall  # takes the mod back out of the game folder
 ```
+
+**The window.** Opened from the desktop (or with no command), the image opens a small HelloCraft window: **Install into
+Hello Neighbor**, **Play**, **Verify**, **Doctor** and **Uninstall**, with the output of whichever you press streamed
+into the window and a one-line verdict at the bottom. Uninstall asks before it removes anything. It is a Tk window, so
+it needs a display and a Python with Tk - both come with the SteamOS desktop; if Tk is missing it falls back to the
+terminal installer, and the commands above always work.
 
 The image carries the built `hn_gfx.so`, `hn_preload.so` and `hn_bridge`, the Lua mod, the Minecraft mod jar with
 Fabric API, and the sources - so `install` can rebuild the native pieces on a machine that has its own headers. It

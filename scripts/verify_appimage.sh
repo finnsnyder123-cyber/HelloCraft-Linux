@@ -64,6 +64,29 @@ else
 fi
 
 echo
+echo "the launcher window"
+if [ -f "$SHARE/gui.py" ]; then
+    if command -v python3 >/dev/null; then
+        if python3 "$SHARE/gui.py" --headless-check >/dev/null 2>&1; then
+            ok "gui.py finds its scripts and buttons"
+        else
+            bad "gui.py: $(python3 "$SHARE/gui.py" --headless-check 2>&1 | tail -1)"
+            fails=$((fails+1))
+        fi
+        if python3 -c 'import tkinter' >/dev/null 2>&1; then
+            ok "Tk is here (the window can open)"
+        else
+            warn "this Python has no Tk: the window falls back to the terminal installer"
+        fi
+    else
+        warn "no python3 here: the window cannot run"
+    fi
+else
+    bad "gui.py is missing from the image"
+    fails=$((fails+1))
+fi
+
+echo
 echo "the Minecraft side (Fabric)"
 JARS=("$SHARE"/fabric-mod/*.jar)
 if [ -e "${JARS[0]}" ]; then

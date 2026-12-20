@@ -120,15 +120,16 @@ mkdir -p "$SHARE/fabric-mod"
 cp fabric-mod/gradle.properties fabric-mod/build.gradle fabric-mod/settings.gradle "$SHARE/fabric-mod/" 2>/dev/null
 cp -r fabric-mod/src "$SHARE/fabric-mod/" 2>/dev/null
 
-# packaging/appimage: AppRun, the .desktop file and the icon
+# packaging/appimage: AppRun, the window, the .desktop file and the icon
 cp packaging/appimage/AppRun "$APP/AppRun"
+cp packaging/appimage/gui.py "$SHARE/gui.py"
 cp packaging/appimage/hellocraft.desktop "$APP/usr/share/applications/"
 cp packaging/appimage/hellocraft.png "$APP/usr/share/icons/hicolor/512x512/apps/"
 cp packaging/appimage/hellocraft.png "$APP/hellocraft.png"
 ln -sf "usr/share/applications/hellocraft.desktop" "$APP/hellocraft.desktop"
 ln -sf "usr/share/icons/hicolor/512x512/apps/hellocraft.png" "$APP/.DirIcon"
-printf '%s\n' '#!/usr/bin/env bash' '# From a terminal: hellocraft install | play | verify | doctor | uninstall' 'exec "${APPDIR:-/proc/self/exe}" "$@"' > "$APP/usr/bin/hellocraft"
-chmod +x "$APP/AppRun" "$APP/usr/bin/hellocraft"
+printf '%s\n' '#!/usr/bin/env bash' '# From a terminal: hellocraft (window) | install | play | verify | doctor | uninstall' 'exec "${APPDIR:-/proc/self/exe}" "$@"' > "$APP/usr/bin/hellocraft"
+chmod +x "$APP/AppRun" "$APP/usr/bin/hellocraft" "$SHARE/gui.py"
 chmod +x "$SHARE/scripts/"*.sh "$SHARE/lib/hn_bridge" "$SHARE/native/hn_gfx/build_linux.sh" "$SHARE/protocol/build_bridge.sh" 2>/dev/null
 find "$APP" -name '*.sh' -exec chmod +x {} +
 ok "image tree in $APP"

@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 # AppRun - what runs when HelloCraft.AppImage is opened.
 #
-#   HelloCraft.AppImage              install into Hello Neighbor + say how to start it   (the default)
-#   HelloCraft.AppImage install      the same, explicitly
+# Opened from the desktop or a file manager, it opens the HelloCraft window (Install / Play / Verify / Doctor /
+# Uninstall). From a terminal it takes a command:
+#
+#   HelloCraft.AppImage              open the window (or, with no display, print how to start it)
+#   HelloCraft.AppImage gui          open the window explicitly
+#   HelloCraft.AppImage install      find Hello Neighbor and put the mod files in place
 #   HelloCraft.AppImage play         start Hello Neighbor (under Proton) with Minecraft on top
 #   HelloCraft.AppImage verify       check the bundled libraries, the bridge and the mod files
 #   HelloCraft.AppImage uninstall    remove what install put into the game folder
@@ -19,10 +23,28 @@ VERSION="$(cat "$SHARE/VERSION" 2>/dev/null || echo unknown)"
 C_B=$'\033[1;36m'; C_0=$'\033[0m'
 say() { printf '%s%s%s\n' "$C_B" "$*" "$C_0"; }
 
-cmd="${1:-install}"
+# no argument and no terminal to talk to = it was opened from the desktop: show the window
+if [ $# -eq 0 ] && [ ! -t 1 ] && { [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; }; then
+    set -- gui
+fi
+cmd="${1:-gui}"
 [ $# -gt 0 ] && shift
 
 case "$cmd" in
+    gui)
+        # The window is Tk (python3-tk, which SteamOS ships with the desktop python). Without a display it says so
+        # and points at the commands.
+        PY="${HNCRAFT_PYTHON:-python3}"
+        if [ -z "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ]; then
+            say "no display here - use: HelloCraft.AppImage install | play | verify | doctor"
+            exit 2
+        fi
+        if ! "$PY" -c 'import tkinter' >/dev/null 2>&1; then
+            say "this Python has no Tk; falling back to the terminal installer"
+            exec "$SHARE/scripts/install_linux.sh" "$@"
+        fi
+        exec "$PY" "$SHARE/gui.py" "$@"
+        ;;
     version|--version|-v)
         echo "HelloCraft $VERSION"
         ;;
@@ -43,11 +65,11 @@ case "$cmd" in
         exec "$SHARE/scripts/doctor.sh" "$@"
         ;;
     -h|--help|help)
-        sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
+        sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'
         ;;
     *)
         say "unknown command: $cmd"
-        sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
+        sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'
         exit 2
         ;;
 esac
