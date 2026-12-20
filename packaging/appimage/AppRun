@@ -16,7 +16,9 @@
 # The image mounts itself read-only at $APPDIR; install writes only into the game folder and settings.ini. Every real
 # script lives in the image, under usr/share/hellocraft, and gets the same arguments.
 set -uo pipefail
-APPDIR="${APPDIR:-$(cd "$(dirname "$0")" && pwd)}"
+# When the AppImage is run, the runtime sets APPDIR to its mount. When this same tree is unpacked (--appimage-extract)
+# and AppRun is started by hand, APPDIR may still be left over from another AppImage: trust our own location first.
+APPDIR="$(cd "$(dirname "$0")" && pwd)"
 SHARE="$APPDIR/usr/share/hellocraft"
 VERSION="$(cat "$SHARE/VERSION" 2>/dev/null || echo unknown)"
 
