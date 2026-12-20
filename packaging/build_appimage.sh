@@ -135,7 +135,6 @@ cp packaging/appimage/gui.py "$SHARE/gui.py"
 # the Decky plugin: the same payload, plus the panel and the backend that runs these scripts
 cp -r decky-plugin "$SHARE/decky-plugin"
 rm -rf "$SHARE/decky-plugin/__pycache__"
-cp decky-plugin/src.js "$SHARE/decky-plugin/dist/index.js"
 cp packaging/appimage/hellocraft.desktop "$APP/usr/share/applications/"
 cp packaging/appimage/hellocraft.png "$APP/usr/share/icons/hicolor/512x512/apps/"
 cp packaging/appimage/hellocraft.png "$APP/hellocraft.png"

@@ -142,11 +142,17 @@ if [ -f "$SHARE/decky-plugin/main.py" ] && [ -f "$SHARE/scripts/install_decky.sh
         bad "decky-plugin/main.py does not compile"
         fails=$((fails+1))
     fi
-    if grep -q "definePlugin" "$SHARE/decky-plugin/src.js" 2>/dev/null; then
-        ok "decky-plugin/src.js is a Decky panel"
+    if grep -q "definePlugin" "$SHARE/decky-plugin/dist/index.js" 2>/dev/null; then
+        ok "decky-plugin/dist/index.js is a Decky panel"
     else
-        bad "decky-plugin/src.js is missing or not a Decky panel"
+        bad "decky-plugin/dist/index.js is missing or not a Decky panel"
         fails=$((fails+1))
+    fi
+    if grep -qE "^import " "$SHARE/decky-plugin/dist/index.js" 2>/dev/null; then
+        bad "decky-plugin/dist/index.js uses import: Decky runs it as a classic script"
+        fails=$((fails+1))
+    else
+        ok "decky-plugin/dist/index.js has no import statements"
     fi
     if [ -d "$HOME/homebrew/plugins" ]; then
         ok "Decky Loader is installed - run scripts/install_decky.sh to add the panel"

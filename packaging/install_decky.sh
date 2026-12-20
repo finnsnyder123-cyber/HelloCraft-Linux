@@ -57,9 +57,9 @@ PLUGIN_SRC="$ROOT/decky-plugin"
 step "1/3 the plugin folder"
 run mkdir -p "$DEST" 2>/dev/null || { run $SUDO mkdir -p "$DEST"; }
 # the plugin's own files
-run $SUDO cp "$PLUGIN_SRC/plugin.json" "$PLUGIN_SRC/main.py" "$PLUGIN_SRC/src.js" "$DEST/"
+run $SUDO cp "$PLUGIN_SRC/plugin.json" "$PLUGIN_SRC/main.py" "$DEST/"
 run $SUDO mkdir -p "$DEST/dist"
-run $SUDO cp "$PLUGIN_SRC/src.js" "$DEST/dist/index.js"
+run $SUDO cp "$PLUGIN_SRC/dist/index.js" "$DEST/dist/index.js"
 ok "$DEST (plugin.json, main.py, dist/index.js)"
 
 step "2/3 the HelloCraft payload the plugin runs"
