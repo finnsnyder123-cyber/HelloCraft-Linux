@@ -133,6 +133,31 @@ else
 fi
 
 echo
+echo "the Decky plugin (the Deck's Quick Access menu)"
+if [ -f "$SHARE/decky-plugin/main.py" ] && [ -f "$SHARE/scripts/install_decky.sh" ]; then
+    # py_compile writes a .pyc next to the file, which is impossible in the read-only image mount: compile to /tmp.
+    if python3 -c "import py_compile,sys,tempfile,os; py_compile.compile('$SHARE/decky-plugin/main.py', cfile=os.path.join(tempfile.gettempdir(),'hnmc_gui_check.pyc'), doraise=True)" 2>/dev/null; then
+        ok "decky-plugin/main.py compiles"
+    else
+        bad "decky-plugin/main.py does not compile"
+        fails=$((fails+1))
+    fi
+    if grep -q "definePlugin" "$SHARE/decky-plugin/src.js" 2>/dev/null; then
+        ok "decky-plugin/src.js is a Decky panel"
+    else
+        bad "decky-plugin/src.js is missing or not a Decky panel"
+        fails=$((fails+1))
+    fi
+    if [ -d "$HOME/homebrew/plugins" ]; then
+        ok "Decky Loader is installed - run scripts/install_decky.sh to add the panel"
+    else
+        warn "Decky Loader is not installed here (the panel is optional)"
+    fi
+else
+    warn "no decky-plugin/ in this copy (the Decky panel is optional)"
+fi
+
+echo
 echo "the X server (what hn_gfx draws and taps through)"
 if [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; then
     if command -v xdpyinfo >/dev/null && xdpyinfo >/dev/null 2>&1; then

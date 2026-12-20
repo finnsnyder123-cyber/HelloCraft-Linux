@@ -1,0 +1,9 @@
+{
+  "name": "hellocraft-decky",
+  "version": "1.0.0",
+  "description": "Decky plugin for HelloCraft: install and start Minecraft inside Hello Neighbor from the Quick Access menu.",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "license": "MIT"
+}

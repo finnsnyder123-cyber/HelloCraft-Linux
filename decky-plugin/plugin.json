@@ -1,0 +1,11 @@
+{
+  "name": "HelloCraft",
+  "author": "HelloCraft",
+  "flags": [],
+  "api_version": 1,
+  "publish": {
+    "tags": ["minecraft", "hello neighbor", "mod", "fabric"],
+    "description": "Install and start HelloCraft (Minecraft inside Hello Neighbor) from the Decky menu: install the mod, play, verify, doctor, uninstall.",
+    "image": "https://raw.githubusercontent.com/finnsnyder123-cyber/HelloCraft-Linux/main/packaging/appimage/hellocraft.png"
+  }
+}

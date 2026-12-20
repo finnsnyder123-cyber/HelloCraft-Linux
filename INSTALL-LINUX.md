@@ -33,6 +33,21 @@ and a one-line verdict ends it. Uninstall asks before it removes anything. It is
 a Python with Tk - both come with the SteamOS desktop; if Tk is missing it falls back to the terminal installer, and the
 commands above always work.
 
+**On the Steam Deck (Decky plugin).** The same five things are also a Decky Loader panel, so they can be used from
+the Quick Access menu without leaving Game Mode:
+
+```bash
+# from a checkout, or from the image unpacked with --appimage-extract:
+./scripts/install_decky.sh            # asks for sudo: ~/homebrew/plugins is root's
+./scripts/install_decky.sh --uninstall
+```
+
+It copies the HelloCraft files (the scripts, the built libraries, the mod jar) into `~/homebrew/plugins/HelloCraft/`
+next to the plugin's own `main.py` and `dist/index.js`, then restarts Decky Loader. The panel shows what it found
+(Hello Neighbor, whether the mod is installed, the version) and has **Install**, **Play**, **Verify**, **Doctor** and
+**Uninstall**; Play detaches, so the game keeps running when the menu closes. The panel is a plain ES module - no npm
+build step - and it needs Decky Loader to be installed already.
+
 **Minecraft launchers.** The Minecraft mod is one jar (`hnmc-1.0.0.jar`, plus Fabric API). `install` puts it into every
 **Fabric** instance it finds, whatever launcher owns it:
 

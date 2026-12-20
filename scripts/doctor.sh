@@ -49,4 +49,9 @@ if command -v glxinfo >/dev/null && glxinfo -B >/dev/null 2>&1; then
 fi
 echo
 echo "what the image shipped"
-ls -1 "$SHARE/lib" 2>/dev/null | sed 's/^/  /'
+if [ -d "$SHARE/lib" ] && [ -n "$(ls -A "$SHARE/lib" 2>/dev/null)" ]; then
+    ls -1 "$SHARE/lib" 2>/dev/null | sed 's/^/  /'
+else
+    echo "  (no lib/ here - a checkout builds them into native/hn_gfx/build and protocol/build)"
+fi
+exit 0

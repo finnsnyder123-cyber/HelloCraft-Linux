@@ -101,6 +101,14 @@ else
     warn "no Java here: the image ships without the Minecraft mod jar (install a JDK and run this again)"
 fi
 
+# ---------------------------------------------------------------- 3b. the Decky plugin
+step "3b/7 the Decky plugin (the Deck's Quick Access menu)"
+if [ -d decky-plugin ]; then
+    ok "decky-plugin/: plugin.json, main.py, dist/index.js (the panel)"
+else
+    warn "decky-plugin/ is missing from this checkout"
+fi
+
 # ---------------------------------------------------------------- 4. the image's tree
 step "4/7 laying out the image"
 rm -rf "$APP"
@@ -110,6 +118,7 @@ mkdir -p "$SHARE/lib" "$SHARE/scripts" "$APP/usr/bin" \
 
 cp "$BUILD/hn_gfx.so" "$BUILD/hn_preload.so" "$BUILD/hn_bridge" "$SHARE/lib/"
 cp scripts/*.sh "$SHARE/scripts/"
+cp packaging/install_decky.sh "$SHARE/scripts/install_decky.sh"
 cp -r native protocol ue4ss-mods "$SHARE/"
 rm -rf "$SHARE/native/hn_gfx/build" "$SHARE/protocol/build"   # sources only, no build output of this machine
 cp INSTALL-LINUX.md README.md LINUX-PORT-STATUS.md LICENSE "$SHARE/" 2>/dev/null
@@ -123,6 +132,10 @@ cp -r fabric-mod/src "$SHARE/fabric-mod/" 2>/dev/null
 # packaging/appimage: AppRun, the window, the .desktop file and the icon
 cp packaging/appimage/AppRun "$APP/AppRun"
 cp packaging/appimage/gui.py "$SHARE/gui.py"
+# the Decky plugin: the same payload, plus the panel and the backend that runs these scripts
+cp -r decky-plugin "$SHARE/decky-plugin"
+rm -rf "$SHARE/decky-plugin/__pycache__"
+cp decky-plugin/src.js "$SHARE/decky-plugin/dist/index.js"
 cp packaging/appimage/hellocraft.desktop "$APP/usr/share/applications/"
 cp packaging/appimage/hellocraft.png "$APP/usr/share/icons/hicolor/512x512/apps/"
 cp packaging/appimage/hellocraft.png "$APP/hellocraft.png"
