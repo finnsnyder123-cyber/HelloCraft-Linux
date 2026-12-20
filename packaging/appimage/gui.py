@@ -185,6 +185,13 @@ def main():
     all_buttons = []
 
     def append(text):
+        # Tk is not thread-safe: this is called from the worker thread, so the edit is handed to the main loop.
+        if threading.current_thread() is threading.main_thread():
+            _append_ui(text)
+        else:
+            root.after(0, _append_ui, text)
+
+    def _append_ui(text):
         log.configure(state="normal")
         log.insert("end", text)
         log.see("end")
@@ -202,6 +209,8 @@ def main():
         refresh_info()
 
     def runner(argv, label):
+        # One long-running job at a time, and any failure inside it is printed rather than lost: a traceback in a
+        # background thread would leave the window stuck on "running" with no explanation.
         try:
             p = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
         except Exception as exc:
@@ -209,11 +218,19 @@ def main():
             root.after(0, finish, 1)
             return
         proc["p"] = p
-        for line in p.stdout:
-            append(line)
-        p.wait()
-        append("\n[%s finished, exit %d]\n" % (label, p.returncode))
-        root.after(0, finish, p.returncode)
+        try:
+            for line in p.stdout:
+                append(line)
+            p.wait()
+            append("\n[%s finished, exit %d]\n" % (label, p.returncode))
+            root.after(0, finish, p.returncode)
+        except Exception as exc:                       # something went wrong reading its output
+            append("\n%s: %s\n" % (label, exc))
+            try:
+                p.kill()
+            except Exception:
+                pass
+            root.after(0, finish, 1)
 
     def start(fn, label, confirm=None):
         if busy["running"]:
@@ -249,6 +266,8 @@ def main():
     append("\nInstall puts the mod into Hello Neighbor and into every Minecraft launcher it finds.\n")
     append("Then Play starts the bridge and Hello Neighbor; Verify checks the pieces.\n")
     root.after(150, refresh_info)
+    # The output panel is the record: keep it scrollable and selectable, and let Ctrl+C copy.
+    log.bind("<Control-c>", lambda e: (root.clipboard_clear(), root.clipboard_append(log.get("sel.first", "sel.last"))))
     root.mainloop()
     return 0
 

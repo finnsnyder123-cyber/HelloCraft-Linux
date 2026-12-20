@@ -21,7 +21,13 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
 # settings.ini is written by scripts/install_linux.sh; it only fills in what is not given on the command line or in HN_DIR.
 CONF_HN=""
-[ -f "$ROOT/settings.ini" ] && CONF_HN="$(sed -n 's/^hn_dir=//p' "$ROOT/settings.ini" | head -1)"
+# settings.ini: next to the scripts (a checkout), or in the user's config folder (what the AppImage writes)
+CONF_FILE=""
+if [ -f "$ROOT/settings.ini" ]; then CONF_FILE="$ROOT/settings.ini"
+elif [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/hellocraft/settings.ini" ]; then
+    CONF_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/hellocraft/settings.ini"
+fi
+[ -n "$CONF_FILE" ] && CONF_HN="$(sed -n 's/^hn_dir=//p' "$CONF_FILE" | head -1)"
 
 GAME_DIR="${1:-${HN_DIR:-${CONF_HN:-$HOME/.steam/steam/steamapps/common/Hello Neighbor}}}"
 

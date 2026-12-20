@@ -36,7 +36,19 @@ ok()   { printf '    %s✓%s %s\n' "$C_G" "$C_0" "$*"; }
 warn() { printf '    %s!%s %s\n' "$C_Y" "$C_0" "$*"; }
 bad()  { printf '    %s✗%s %s\n' "$C_R" "$C_0" "$*"; }
 run()  { if [ "$DRY" = 1 ]; then printf '    would run: %s\n' "$*"; else "$@"; fi; }
+# Where the settings go: next to the scripts when that folder can be written (a checkout), otherwise in the user's
+# config folder - inside the AppImage the script's own folder is a read-only mount.
 SETTINGS="$ROOT/settings.ini"
+if [ ! -w "$ROOT" ] && [ ! -e "$ROOT/settings.ini" ]; then
+    SETTINGS="${XDG_CONFIG_HOME:-$HOME/.config}/hellocraft/settings.ini"
+fi
+# Both places are looked at when reading: a settings.ini next to the scripts wins.
+settings_path() {
+    if [ -f "$ROOT/settings.ini" ]; then printf '%s\n' "$ROOT/settings.ini"
+    elif [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/hellocraft/settings.ini" ]; then
+        printf '%s\n' "${XDG_CONFIG_HOME:-$HOME/.config}/hellocraft/settings.ini"
+    fi
+}
 
 # ---------------------------------------------------------------- 1. find the game
 find_hn() {
@@ -100,7 +112,8 @@ if [ "$UNINSTALL" = 1 ]; then
     for f in "$BIN/hn_gfx.log" "$BIN/hn_gfx_preload.log" "$BIN/hn_gfx.disable"; do
         [ -f "$f" ] && { run rm -f "$f"; ok "removed $(basename "$f")"; }
     done
-    [ -f "$SETTINGS" ] && { run rm -f "$SETTINGS"; ok "removed settings.ini"; }
+    SP="$(settings_path)"
+    [ -n "$SP" ] && { run rm -f "$SP"; ok "removed $(basename "$SP")"; }
     warn "the built libraries stay in $ROOT/native/hn_gfx/build (delete them yourself if you want)"
     exit 0
 fi
@@ -218,9 +231,18 @@ else
 fi
 
 # ---------------------------------------------------------------- 5. the Minecraft mod
-step "5/6 building the Minecraft mod (Fabric)"
+step "5/6 the Minecraft mod (Fabric)"
 JAR="$ROOT/fabric-mod/build/libs"
-if [ -d "$ROOT/fabric-mod" ]; then
+RELEASE="$ROOT/fabric-mod/build/release-mods"
+# The image ships the built jar; a checkout builds it. Only build when there is nothing to use yet.
+SHIPPED=""
+# the image keeps them in fabric-mod/ (a checkout builds into fabric-mod/build/release-mods)
+for c in "$ROOT"/fabric-mod/hnmc-*.jar "$RELEASE"/hnmc-*.jar "$JAR"/hnmc-*.jar; do
+    [ -f "$c" ] && { SHIPPED="$c"; break; }
+done
+if [ -n "$SHIPPED" ]; then
+    ok "using the jar that came with this image: $(basename "$SHIPPED")"
+elif [ -d "$ROOT/fabric-mod" ]; then
     if [ -x "$ROOT/fabric-mod/gradlew" ] && command -v java >/dev/null; then
         if [ "$DRY" = 1 ]; then
             printf '    would run: (cd fabric-mod && ./gradlew build)\n'
@@ -237,9 +259,9 @@ fi
 # a launcher with no instance mods folder is left alone.
 RELEASE="$ROOT/fabric-mod/build/release-mods"
 MOD_JAR=""
-for c in "$RELEASE"/hnmc-*.jar "$JAR"/hnmc-*.jar; do [ -f "$c" ] && { MOD_JAR="$c"; break; }; done
+for c in "$ROOT"/fabric-mod/hnmc-*.jar "$RELEASE"/hnmc-*.jar "$JAR"/hnmc-*.jar; do [ -f "$c" ] && { MOD_JAR="$c"; break; }; done
 API_JAR=""
-for c in "$RELEASE"/fabric-api-*.jar; do [ -f "$c" ] && { API_JAR="$c"; break; }; done
+for c in "$ROOT"/fabric-mod/fabric-api-*.jar "$RELEASE"/fabric-api-*.jar; do [ -f "$c" ] && { API_JAR="$c"; break; }; done
 if [ -n "$MOD_JAR" ]; then
     step "5b/6 putting the Minecraft mod into the launchers"
     if [ "$DRY" = 1 ]; then
@@ -263,13 +285,13 @@ step "6/6 saving what this script found"
 if [ "$DRY" = 1 ]; then
     printf '    would write %s (hn_dir, prism_data)\n' "$SETTINGS"
 else
+    mkdir -p "$(dirname "$SETTINGS")" 2>/dev/null || true
     {
         printf '# written by scripts/install_linux.sh - read by scripts/start_mod.sh\n'
         [ -n "$HN_BIN" ] && printf 'hn_dir=%s\n' "$HN_BIN"
         [ -n "${MODE:-}" ] && printf 'mode=%s\n' "$MODE"
         [ -n "$PDATA" ] && printf 'prism_data=%s\n' "$PDATA"
-    } > "$SETTINGS"
-    ok "wrote $SETTINGS"
+    } > "$SETTINGS" 2>/dev/null && ok "wrote $SETTINGS" || warn "could not write $SETTINGS (the mod still works: pass the game folder to start_proton.sh)"
 fi
 
 step "done"

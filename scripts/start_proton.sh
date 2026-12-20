@@ -37,7 +37,13 @@ run()  { if [ "$DRY" = 1 ]; then printf '    would run: %s\n' "$*"; else "$@"; f
 
 # ---- the game folder -------------------------------------------------------------------------------------------
 CONF_HN=""
-[ -f "$ROOT/settings.ini" ] && CONF_HN="$(sed -n 's/^hn_dir=//p' "$ROOT/settings.ini" | head -1)"
+# settings.ini: next to the scripts (a checkout), or in the user's config folder (what the AppImage writes)
+CONF_FILE=""
+if [ -f "$ROOT/settings.ini" ]; then CONF_FILE="$ROOT/settings.ini"
+elif [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/hellocraft/settings.ini" ]; then
+    CONF_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/hellocraft/settings.ini"
+fi
+[ -n "$CONF_FILE" ] && CONF_HN="$(sed -n 's/^hn_dir=//p' "$CONF_FILE" | head -1)"
 GAME_DIR="${GAME_ARG:-${HN_DIR:-${CONF_HN:-}}}"
 if [ -z "$GAME_DIR" ] || [ ! -d "$GAME_DIR" ]; then
     die "Hello Neighbor's folder not found${GAME_DIR:+: $GAME_DIR}
