@@ -20,8 +20,19 @@ echo "the games and tools"
 echo "  Hello Neighbor: $(for d in "$HOME/.steam/steam/steamapps/common/Hello Neighbor" "$HOME/.local/share/Steam/steamapps/common/Hello Neighbor" /run/media/*/steamapps/common/"Hello Neighbor"; do [ -d "$d" ] && printf '%s ' "$d"; done)"
 PROTON="$(for c in "$HOME/.steam/steam/steamapps/common/Proton - Experimental/proton" "$HOME/.steam/steam/steamapps/common/Proton Hotfix/proton" "$HOME/.steam/steam/steamapps/common"/Proton*/proton; do [ -x "$c" ] && printf '%s ' "$c"; done)"
 have "$PROTON" "Proton: ${PROTON:-not found}"
-PRISM="$(command -v prismlauncher 2>/dev/null || true)"
-have "$PRISM" "Prism Launcher: ${PRISM:-not found}"
+# Every Minecraft launcher this script knows about, and how many instance mods folders each has.
+. "$SHARE/scripts/launchers.sh" 2>/dev/null || true
+if command -v launchers_list >/dev/null 2>&1; then
+    found_any=0
+    while IFS=$'\t' read -r lname ldata; do
+        [ -n "$lname" ] || continue
+        found_any=1
+        n="$(launcher_instance_dirs "$lname" "$ldata" 2>/dev/null | wc -l | tr -d ' ')"
+        f="$(launcher_instance_dirs "$lname" "$ldata" 2>/dev/null | while IFS= read -r md; do is_fabric_instance "$md" && echo x; done | wc -l | tr -d ' ')"
+        printf '  %s✓%s %s: %s  (%s instance(s), %s Fabric)\n' "$C_G" "$C_0" "$lname" "$ldata" "$n" "$f"
+    done <<< "$(launchers_list)"
+    [ "$found_any" = 1 ] || printf '  %s!%s no Minecraft launcher found (Prism, MultiMC, ATLauncher, GDLauncher, Modrinth, CurseForge, HMCL, vanilla)\n' "$C_Y" "$C_0"
+fi
 have "$(command -v java 2>/dev/null || true)" "Java: $(java -version 2>&1 | head -1)"
 have "$(command -v python3 2>/dev/null || true)" "Python 3: $(python3 --version 2>&1)"
 echo

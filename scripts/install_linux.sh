@@ -17,6 +17,8 @@
 # It never installs system packages itself: sudo is yours to run.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=scripts/launchers.sh
+. "$ROOT/scripts/launchers.sh" 2>/dev/null || true
 DRY=0
 UNINSTALL=0
 for a in "$@"; do
@@ -114,8 +116,20 @@ else
 fi
 PRISM="$(find_prism || true)"
 PDATA="$(prism_data || true)"
-[ -n "$PRISM" ] && ok "Prism Launcher: $PRISM" || warn "Prism Launcher not found (not needed to install, only to play Minecraft)"
-[ -n "$PDATA" ] && ok "Prism data: $PDATA"
+# Every launcher found (Prism, MultiMC, ATLauncher, GDLauncher, Modrinth, CurseForge, HMCL, the vanilla one): the mod
+# goes into all of their instances at the end. A launcher with no instances is listed but nothing is written into it.
+LAUNCHERS="$(launchers_list 2>/dev/null || true)"
+if [ -n "$LAUNCHERS" ]; then
+    while IFS=$'\t' read -r lname ldata; do
+        [ -n "$lname" ] || continue
+        n="$(launcher_instance_dirs "$lname" "$ldata" 2>/dev/null | wc -l | tr -d ' ')"
+        f="$(launcher_instance_dirs "$lname" "$ldata" 2>/dev/null | while IFS= read -r md; do is_fabric_instance "$md" && echo x; done | wc -l | tr -d ' ')"
+        ok "$lname: $ldata ($n instance(s), $f Fabric)"
+    done <<< "$LAUNCHERS"
+else
+    warn "no Minecraft launcher found (Prism, MultiMC, ATLauncher, GDLauncher, Modrinth, CurseForge, HMCL or the vanilla one)"
+    warn "the Minecraft side is one jar: drop fabric-mod/build/release-mods/hnmc-1.0.0.jar into any Fabric 1.21 instance"
+fi
 
 # Hello Neighbor is a Windows-only game (its Steam listing has no Linux build), so the normal case is Proton.
 if [ -n "$HN_BIN" ] && [ -d "$HN_BIN/HelloNeighbor/Binaries/Win64" ] && [ ! -d "$HN_BIN/HelloNeighbor/Binaries/Linux" ]; then
@@ -219,10 +233,29 @@ if [ -d "$ROOT/fabric-mod" ]; then
 else
     warn "no fabric-mod folder in $ROOT"
 fi
-if [ -n "$PDATA" ]; then
-    ok "Minecraft side: in Prism add the jar from $JAR to a Fabric 1.21 instance, with Fabric API"
+# Put the jar (and Fabric API, when the image ships it) into every launcher instance found. Nothing is deleted, and
+# a launcher with no instance mods folder is left alone.
+RELEASE="$ROOT/fabric-mod/build/release-mods"
+MOD_JAR=""
+for c in "$RELEASE"/hnmc-*.jar "$JAR"/hnmc-*.jar; do [ -f "$c" ] && { MOD_JAR="$c"; break; }; done
+API_JAR=""
+for c in "$RELEASE"/fabric-api-*.jar; do [ -f "$c" ] && { API_JAR="$c"; break; }; done
+if [ -n "$MOD_JAR" ]; then
+    step "5b/6 putting the Minecraft mod into the launchers"
+    if [ "$DRY" = 1 ]; then
+        launchers_install "$MOD_JAR" "$API_JAR" --dry-run
+    else
+        before="$(launchers_fabric_dirs 2>/dev/null | wc -l | tr -d ' ')"
+        launchers_install "$MOD_JAR" "$API_JAR"
+        after="$(launchers_fabric_dirs 2>/dev/null | wc -l | tr -d ' ')"
+        if [ "$before" -gt 0 ]; then
+            ok "copied $(basename "$MOD_JAR")${API_JAR:+ and $(basename "$API_JAR")} into $after Fabric instance(s)"
+        else
+            warn "no Fabric instance found in any launcher yet: make one (Fabric 1.21) once, then run this again"
+        fi
+    fi
 else
-    warn "Minecraft side: add the jar from $JAR to a Fabric 1.21 instance with Fabric API"
+    warn "no Minecraft mod jar built yet: the Minecraft side was skipped"
 fi
 
 # ---------------------------------------------------------------- 6. settings

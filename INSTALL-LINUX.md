@@ -26,11 +26,30 @@ chmod +x HelloCraft-1.0.0-x86_64.AppImage
 ./HelloCraft-1.0.0-x86_64.AppImage uninstall  # takes the mod back out of the game folder
 ```
 
-**The window.** Opened from the desktop (or with no command), the image opens a small HelloCraft window: **Install into
-Hello Neighbor**, **Play**, **Verify**, **Doctor** and **Uninstall**, with the output of whichever you press streamed
-into the window and a one-line verdict at the bottom. Uninstall asks before it removes anything. It is a Tk window, so
-it needs a display and a Python with Tk - both come with the SteamOS desktop; if Tk is missing it falls back to the
-terminal installer, and the commands above always work.
+**The window.** Opened from the desktop (or with no command), the image opens a HelloCraft window: a header with the
+version, a strip saying what it found on this machine (Hello Neighbor, Proton, Java, how many Minecraft launchers), then
+**Install**, **Play**, **Verify**, **Doctor** and **Uninstall**. Whichever you press, its output streams into the panel
+and a one-line verdict ends it. Uninstall asks before it removes anything. It is a Tk window, so it needs a display and
+a Python with Tk - both come with the SteamOS desktop; if Tk is missing it falls back to the terminal installer, and the
+commands above always work.
+
+**Minecraft launchers.** The Minecraft mod is one jar (`hnmc-1.0.0.jar`, plus Fabric API). `install` puts it into every
+**Fabric** instance it finds, whatever launcher owns it:
+
+| launcher | where its instances live |
+|---|---|
+| Prism Launcher | `<data>/instances/<name>/minecraft/mods` |
+| MultiMC | `<data>/instances/<name>/minecraft/mods` |
+| ATLauncher | `<data>/instances/<name>/mods` |
+| GDLauncher | `<data>/instances/<name>/mods` |
+| Modrinth App | `<data>/profiles/<name>/mods` |
+| CurseForge | `<data>/Instances/<name>/mods` |
+| Hello Minecraft! Launcher | `<data>/versions/<name>/mods` |
+| the vanilla launcher | `~/.minecraft/mods` |
+
+Forge and NeoForge instances are listed as skipped and left alone - a Fabric mod would only break them. A launcher with
+no instances yet is reported, nothing is written. `doctor` and `verify` print the same list, with how many instances
+each launcher has and how many of those are Fabric.
 
 The image carries the built `hn_gfx.so`, `hn_preload.so` and `hn_bridge`, the Lua mod, the Minecraft mod jar with
 Fabric API, and the sources - so `install` can rebuild the native pieces on a machine that has its own headers. It

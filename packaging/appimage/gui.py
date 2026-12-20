@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
 """HelloCraft launcher window - the GUI that HelloCraft.AppImage opens.
 
-A small Tk window with the four things you would otherwise type:
+A small window with the four things you would otherwise type:
 
     Install / Play / Verify / Doctor      (plus Uninstall, behind a confirm)
 
-It runs the same scripts the command line does (usr/share/hellocraft/scripts/*), streams their output into the window
-and turns the last lines into a plain verdict. Nothing is done silently: Play and Install say what they are about to
-touch, Uninstall asks first.
+It runs the same scripts the command line does (usr/share/hellocraft/scripts/*), streams their output into the
+window, and turns the last lines into a plain verdict. Nothing is done silently: Uninstall asks first.
 
     gui.py [--headless-check]      --headless-check prints what the window would show and exits (used by verify)
 """
@@ -18,7 +17,7 @@ import sys
 import threading
 
 HERE = os.path.dirname(os.path.abspath(__file__))          # .../usr/share/hellocraft inside the image
-APPDIR = os.environ.get("APPDIR", "")                      # .../usr  (what AppRun exports)
+APPDIR = os.environ.get("APPDIR", "")                      # .../usr (what AppRun exports)
 SHARE = os.environ.get("HNCRAFT_SHARE") or HERE
 if not os.path.isdir(os.path.join(SHARE, "scripts")):
     # running straight from the source tree (packaging/appimage/gui.py)
@@ -56,12 +55,21 @@ def cmd_uninstall():
 
 
 BUTTONS = [
-    ("Install into Hello Neighbor", cmd_install, "Finds Hello Neighbor and puts the mod files in place."),
+    ("Install", cmd_install, "Finds Hello Neighbor and the Minecraft launchers, and puts the mod files in place."),
     ("Play", cmd_play, "Starts the bridge, then Hello Neighbor under Proton with Minecraft on top."),
     ("Verify", cmd_verify, "Checks the bundled libraries, the bridge, the Lua mod and X11/GL."),
-    ("Doctor", cmd_doctor, "Prints what this machine has: game, Proton, Prism, Java, X11."),
+    ("Doctor", cmd_doctor, "Prints what this machine has: game, Proton, launchers, Java, X11."),
 ]
-DANGER = ("Uninstall", cmd_uninstall, "Removes what install put into the game folder.")
+DANGER = ("Uninstall", cmd_uninstall, "Removes what install put into the game folder and the launchers.")
+
+# What the window says the machine has, from the same shell the scripts use.
+SUMMARY_CMD = r'''
+. "$1/scripts/launchers.sh" 2>/dev/null || true
+echo "game=$(for d in "$HOME/.steam/steam/steamapps/common/Hello Neighbor" "$HOME/.local/share/Steam/steamapps/common/Hello Neighbor" /run/media/*/steamapps/common/"Hello Neighbor"; do [ -d "$d" ] && { printf '%s' "$d"; break; }; done)"
+echo "proton=$(for c in "$HOME/.steam/steam/steamapps/common/Proton - Experimental/proton" "$HOME/.steam/steam/steamapps/common/Proton Hotfix/proton" "$HOME/.steam/steam/steamapps/common"/Proton*/proton; do [ -x "$c" ] && { printf '%s' "$c"; break; }; done)"
+echo "java=$(command -v java 2>/dev/null || true)"
+if command -v launchers_list >/dev/null 2>&1; then launchers_list; fi
+'''
 
 
 def headless_check():
@@ -76,6 +84,23 @@ def headless_check():
     return 1 if missing else 0
 
 
+def probe():
+    """Ask the shell what is installed: game, proton, java, launchers. Returns a dict of lines."""
+    out = {}
+    try:
+        r = subprocess.run(["bash", "-c", SUMMARY_CMD, "probe", SHARE], capture_output=True, text=True, timeout=20)
+        for line in r.stdout.splitlines():
+            if "\t" in line:
+                k, v = line.split("\t", 1)
+                out.setdefault(k, []).append(v)
+            elif "=" in line:
+                k, v = line.split("=", 1)
+                out.setdefault(k, []).append(v)
+    except Exception:
+        pass
+    return out
+
+
 def main():
     if "--headless-check" in sys.argv:
         return headless_check()
@@ -83,7 +108,7 @@ def main():
     try:
         import tkinter as tk
         from tkinter import font as tkfont
-        from tkinter import messagebox, ttk
+        from tkinter import messagebox
     except Exception as exc:                       # no Tk on this Python: fall back to the terminal
         print("HelloCraft: this Python has no Tk (%s); run 'HelloCraft.AppImage verify' or 'play' instead." % exc)
         return 1
@@ -92,12 +117,15 @@ def main():
         return 1
 
     BG, FG = "#10151c", "#e8eef6"
+    CARD, EDGE = "#151c25", "#26313d"
     ACCENT, MUTED = "#4fc3f7", "#8aa0b4"
+    GOOD, BAD, WARN = "#7ee787", "#ff7b72", "#f2cc60"
 
     root = tk.Tk()
     root.title("HelloCraft %s" % version())
     root.configure(bg=BG)
-    root.minsize(720, 470)
+    root.geometry("760x560")
+    root.minsize(700, 500)
     for icon in (os.path.join(APPDIR, "hellocraft.png"), os.path.join(HERE, "..", "hellocraft.png")):
         try:
             root.iconphoto(True, tk.PhotoImage(file=icon))
@@ -107,29 +135,54 @@ def main():
 
     big = tkfont.Font(family="TkDefaultFont", size=20, weight="bold")
     small = tkfont.Font(family="TkDefaultFont", size=10)
+    tiny = tkfont.Font(family="TkDefaultFont", size=9)
     mono = tkfont.Font(family="TkFixedFont", size=9)
 
+    # ---- header: name, version, what this machine has
     head = tk.Frame(root, bg=BG)
-    head.pack(fill="x", padx=18, pady=(14, 6))
+    head.pack(fill="x", padx=18, pady=(14, 4))
     tk.Label(head, text="HelloCraft", font=big, fg=FG, bg=BG).pack(side="left")
-    tk.Label(head, text="  Minecraft inside Hello Neighbor", font=small, fg=MUTED, bg=BG).pack(side="left", pady=(10, 0))
+    tk.Label(head, text="  v%s  ·  Minecraft inside Hello Neighbor" % version(), font=small, fg=MUTED, bg=BG).pack(
+        side="left", pady=(10, 0))
 
-    hint = tk.Label(root, text="Pick one. The output shows up below.", font=small, fg=MUTED, bg=BG)
-    hint.pack(anchor="w", padx=18)
+    info = tk.Frame(root, bg=CARD, highlightthickness=1, highlightbackground=EDGE)
+    info.pack(fill="x", padx=18, pady=(6, 10))
+    info_row = tk.Label(info, text="", font=tiny, fg=MUTED, bg=CARD, anchor="w", justify="left")
+    info_row.pack(fill="x", padx=12, pady=8)
 
+    def refresh_info():
+        p = probe()
+        parts = []
+        game = (p.get("game") or [""])[0]
+        proton = (p.get("proton") or [""])[0]
+        java = (p.get("java") or [""])[0]
+        launchers = p.get("Prism Launcher", []) + p.get("MultiMC", []) + p.get("ATLauncher", []) + \
+            p.get("GDLauncher", []) + p.get("Modrinth App", []) + p.get("CurseForge", []) + \
+            p.get("Hello Minecraft! Launcher", []) + p.get("Minecraft launcher", [])
+        parts.append(("Hello Neighbor: found" if game else "Hello Neighbor: not found", bool(game)))
+        parts.append(("Proton: found" if proton else "Proton: not found", bool(proton)))
+        parts.append(("Java: found" if java else "Java: not found", bool(java)))
+        parts.append(("%d Minecraft launcher(s)" % len(launchers) if launchers else "no Minecraft launcher found",
+                      bool(launchers)))
+        info_row.configure(text="   ".join(t for t, _ in parts))
+
+    refresh_info()
+
+    # ---- the buttons
     bar = tk.Frame(root, bg=BG)
-    bar.pack(fill="x", padx=18, pady=(10, 6))
+    bar.pack(fill="x", padx=18, pady=(0, 8))
 
     log = tk.Text(root, height=14, bg="#0b0f14", fg=FG, insertbackground=FG, font=mono,
                   relief="flat", wrap="word", padx=10, pady=8)
     log.pack(fill="both", expand=True, padx=18, pady=(0, 6))
     log.configure(state="disabled")
 
-    status = tk.Label(root, text="", font=small, fg=MUTED, bg=BG, anchor="w")
+    status = tk.Label(root, text="Pick one - its output shows up here.", font=small, fg=MUTED, bg=BG, anchor="w")
     status.pack(fill="x", padx=18, pady=(0, 10))
 
     busy = {"running": False}
     proc = {"p": None}
+    all_buttons = []
 
     def append(text):
         log.configure(state="normal")
@@ -143,16 +196,17 @@ def main():
         for b in all_buttons:
             b.configure(state="normal")
         if code == 0:
-            status.configure(text="done", fg="#7ee787")
+            status.configure(text="done", fg=GOOD)
         else:
-            status.configure(text="finished with code %d - read the output above" % code, fg="#ff7b72")
+            status.configure(text="finished with code %d - read the output above" % code, fg=BAD)
+        refresh_info()
 
     def runner(argv, label):
         try:
             p = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
         except Exception as exc:
             append("\n%s: cannot start %s: %s\n" % (label, argv[0], exc))
-            finish(1)
+            root.after(0, finish, 1)
             return
         proc["p"] = p
         for line in p.stdout:
@@ -173,26 +227,28 @@ def main():
         append("\n$ %s\n" % " ".join(fn()))
         threading.Thread(target=runner, args=(fn(), label), daemon=True).start()
 
-    def make_button(parent, text, fn, tip):
+    def make_button(parent, text, fn, tip, danger=False):
         b = tk.Button(parent, text=text, command=lambda: start(fn, text), font=small,
-                      bg="#1c2733", fg=FG, activebackground=ACCENT, activeforeground="#08121a",
-                      relief="flat", padx=14, pady=8, cursor="hand2", highlightthickness=0)
+                      bg="#1c2733" if not danger else "#2a1c20", fg=FG,
+                      activebackground=ACCENT, activeforeground="#08121a",
+                      relief="flat", padx=16, pady=9, cursor="hand2", highlightthickness=0)
         b.pack(side="left", padx=(0, 8))
         b.bind("<Enter>", lambda e: status.configure(text=tip, fg=MUTED))
         b.bind("<Leave>", lambda e: status.configure(text="", fg=MUTED) if not busy["running"] else None)
         return b
 
-    all_buttons = []
     for text, fn, tip in BUTTONS:
         all_buttons.append(make_button(bar, text, fn, tip))
-    all_buttons.append(make_button(bar, DANGER[0], DANGER[1], DANGER[2]))
+    all_buttons.append(make_button(bar, DANGER[0], DANGER[1], DANGER[2], danger=True))
     # Uninstall is the one that changes something by removing it: confirm first.
     all_buttons[-1].configure(command=lambda: start(cmd_uninstall(), "Uninstall",
                                                     "Remove what install put into the Hello Neighbor folder?"))
 
     append("HelloCraft %s\n" % version())
     append("mod folder: %s\n" % SHARE)
-    append("\nChoose Install to put the mod into Hello Neighbor, then Play.\n")
+    append("\nInstall puts the mod into Hello Neighbor and into every Minecraft launcher it finds.\n")
+    append("Then Play starts the bridge and Hello Neighbor; Verify checks the pieces.\n")
+    root.after(150, refresh_info)
     root.mainloop()
     return 0
 

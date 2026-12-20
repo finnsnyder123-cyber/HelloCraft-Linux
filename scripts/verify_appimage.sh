@@ -87,6 +87,32 @@ else
 fi
 
 echo
+echo "the Minecraft launchers"
+if [ -f "$SHARE/scripts/launchers.sh" ]; then
+    # shellcheck source=scripts/launchers.sh
+    . "$SHARE/scripts/launchers.sh"
+    if command -v launchers_list >/dev/null 2>&1; then
+        found=0
+        while IFS=$'\t' read -r lname ldata; do
+            [ -n "$lname" ] || continue
+            found=1
+            n="$(launcher_instance_dirs "$lname" "$ldata" 2>/dev/null | wc -l | tr -d ' ')"
+            f="$(launcher_instance_dirs "$lname" "$ldata" 2>/dev/null | while IFS= read -r md; do is_fabric_instance "$md" && echo x; done | wc -l | tr -d ' ')"
+            ok "$lname: $n instance(s), $f Fabric"
+        done <<< "$(launchers_list)"
+        if [ "$found" = 0 ]; then
+            warn "no Minecraft launcher found here (the mod is a jar: any Fabric 1.21 instance will do)"
+        fi
+    else
+        bad "launchers.sh is missing from the image"
+        fails=$((fails+1))
+    fi
+else
+    bad "launchers.sh is missing from the image"
+    fails=$((fails+1))
+fi
+
+echo
 echo "the Minecraft side (Fabric)"
 JARS=("$SHARE"/fabric-mod/*.jar)
 if [ -e "${JARS[0]}" ]; then
