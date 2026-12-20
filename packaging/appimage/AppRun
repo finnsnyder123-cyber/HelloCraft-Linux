@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# AppRun - what runs when HelloCraft.AppImage is opened.
+#
+#   HelloCraft.AppImage              install into Hello Neighbor + say how to start it   (the default)
+#   HelloCraft.AppImage install      the same, explicitly
+#   HelloCraft.AppImage play         start Hello Neighbor (under Proton) with Minecraft on top
+#   HelloCraft.AppImage verify       check the bundled libraries, the bridge and the mod files
+#   HelloCraft.AppImage uninstall    remove what install put into the game folder
+#   HelloCraft.AppImage doctor       print what this machine has (game, Proton, Prism, Java, X11)
+#   HelloCraft.AppImage version
+#
+# The image mounts itself read-only at $APPDIR; install writes only into the game folder and settings.ini. Every real
+# script lives in the image, under usr/share/hellocraft, and gets the same arguments.
+set -uo pipefail
+APPDIR="${APPDIR:-$(cd "$(dirname "$0")" && pwd)}"
+SHARE="$APPDIR/usr/share/hellocraft"
+VERSION="$(cat "$SHARE/VERSION" 2>/dev/null || echo unknown)"
+
+C_B=$'\033[1;36m'; C_0=$'\033[0m'
+say() { printf '%s%s%s\n' "$C_B" "$*" "$C_0"; }
+
+cmd="${1:-install}"
+[ $# -gt 0 ] && shift
+
+case "$cmd" in
+    version|--version|-v)
+        echo "HelloCraft $VERSION"
+        ;;
+    install)
+        exec "$SHARE/scripts/install_linux.sh" "$@"
+        ;;
+    play)
+        # The game is Windows-only, so it runs under Proton; the bundled preload shim rides along.
+        exec "$SHARE/scripts/start_proton.sh" "$@"
+        ;;
+    uninstall)
+        exec "$SHARE/scripts/install_linux.sh" --uninstall "$@"
+        ;;
+    verify)
+        exec "$SHARE/scripts/verify_appimage.sh" "$@"
+        ;;
+    doctor)
+        exec "$SHARE/scripts/doctor.sh" "$@"
+        ;;
+    -h|--help|help)
+        sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
+        ;;
+    *)
+        say "unknown command: $cmd"
+        sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
+        exit 2
+        ;;
+esac

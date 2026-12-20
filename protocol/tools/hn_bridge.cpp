@@ -62,7 +62,7 @@ int main(int argc, char** argv) {
         bool alive = true;
         while (alive) {
             char chunk[4096];
-            long n = in.read(chunk, sizeof(chunk));
+            long n = in.conn().read(chunk, sizeof(chunk));
             if (n <= 0) break;  // Lua closed the pipe
             buf.append(chunk, (size_t)n);
 
@@ -105,7 +105,7 @@ int main(int argc, char** argv) {
                                   ms.yaw, ms.pitch, ms.teleportAck, ms.hotbarSlot, (unsigned long long)ms.tickCounter, ms.eyeHeight,
                                   ms.camDX, ms.camDY, ms.camDZ, ms.camYaw, ms.camPitch, ms.camFov);
                     reply += tmp;
-                    if (!out.write(reply.data(), reply.size())) { alive = false; break; }
+                    if (!out.conn().write(reply.data(), reply.size())) { alive = false; break; }
                 }
             }
         }

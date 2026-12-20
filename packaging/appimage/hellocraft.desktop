@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=HelloCraft
+GenericName=Minecraft inside Hello Neighbor
+Comment=Install and play the Minecraft-in-Hello-Neighbor mod on Linux (Hello Neighbor runs under Proton)
+Exec=hellocraft %U
+Icon=hellocraft
+Terminal=true
+Categories=Game;
+Keywords=minecraft;hello neighbor;mod;fabric;

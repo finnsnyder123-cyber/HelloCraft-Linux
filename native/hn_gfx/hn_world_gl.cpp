@@ -33,6 +33,7 @@ namespace {
 
 LogFn logf = nullptr;
 GLFns* g_gl = nullptr;
+GLFns* const& gl = g_gl;      // the name the drawing code below uses
 std::string g_dir;
 std::string g_camFile, g_poseFile, g_cubeFile, g_statusFile;
 bool g_disabled = false;
@@ -116,7 +117,7 @@ bool openWorld() {
         return false;
     }
     g_worldBase = g_worldShm.base;
-    auto* h = static_cast<hn::WorldHeader*>(g_worldBase);
+    auto* h = reinterpret_cast<hn::WorldHeader*>(g_worldBase);
     logf("world channel open (magic %08x version %u)", h->magic, h->version);
     return true;
 }
@@ -206,43 +207,43 @@ GLuint g_ourFbo = 0, g_ourDepthTex = 0, g_ourDepthColor = 0;
 uint32_t g_ourW = 0, g_ourH = 0;
 
 GLuint buildProgram(const char* vs, const char* fs, const char* what, const char* const* uniforms, int n, GLint* locs) {
-    GLuint v = g_gl->CreateShader(GL_VERTEX_SHADER);
-    g_gl->ShaderSource(v, 1, &vs, nullptr);
-    g_gl->CompileShader(v);
+    GLuint v = gl->CreateShader(GL_VERTEX_SHADER);
+    gl->ShaderSource(v, 1, &vs, nullptr);
+    gl->CompileShader(v);
     GLint ok = 0;
-    g_gl->GetShaderiv(v, GL_COMPILE_STATUS, &ok);
+    gl->GetShaderiv(v, GL_COMPILE_STATUS, &ok);
     if (!ok) {
         char log[2048] = {};
-        g_gl->GetShaderInfoLog(v, sizeof(log) - 1, nullptr, log);
+        gl->GetShaderInfoLog(v, sizeof(log) - 1, nullptr, log);
         logf("%s vertex shader failed: %s", what, log);
         return 0;
     }
-    GLuint f = g_gl->CreateShader(GL_FRAGMENT_SHADER);
-    g_gl->ShaderSource(f, 1, &fs, nullptr);
-    g_gl->CompileShader(f);
-    g_gl->GetShaderiv(f, GL_COMPILE_STATUS, &ok);
+    GLuint f = gl->CreateShader(GL_FRAGMENT_SHADER);
+    gl->ShaderSource(f, 1, &fs, nullptr);
+    gl->CompileShader(f);
+    gl->GetShaderiv(f, GL_COMPILE_STATUS, &ok);
     if (!ok) {
         char log[2048] = {};
-        g_gl->GetShaderInfoLog(f, sizeof(log) - 1, nullptr, log);
+        gl->GetShaderInfoLog(f, sizeof(log) - 1, nullptr, log);
         logf("%s fragment shader failed: %s", what, log);
-        g_gl->DeleteShader(v);
+        gl->DeleteShader(v);
         return 0;
     }
-    GLuint p = g_gl->CreateProgram();
-    g_gl->AttachShader(p, v);
-    g_gl->AttachShader(p, f);
-    g_gl->LinkProgram(p);
-    g_gl->DeleteShader(v);
-    g_gl->DeleteShader(f);
-    g_gl->GetProgramiv(p, GL_LINK_STATUS, &ok);
+    GLuint p = gl->CreateProgram();
+    gl->AttachShader(p, v);
+    gl->AttachShader(p, f);
+    gl->LinkProgram(p);
+    gl->DeleteShader(v);
+    gl->DeleteShader(f);
+    gl->GetProgramiv(p, GL_LINK_STATUS, &ok);
     if (!ok) {
         char log[2048] = {};
-        g_gl->GetProgramInfoLog(p, sizeof(log) - 1, nullptr, log);
+        gl->GetProgramInfoLog(p, sizeof(log) - 1, nullptr, log);
         logf("%s program failed: %s", what, log);
-        g_gl->DeleteProgram(p);
+        gl->DeleteProgram(p);
         return 0;
     }
-    for (int i = 0; i < n; ++i) locs[i] = g_gl->GetUniformLocation(p, uniforms[i]);
+    for (int i = 0; i < n; ++i) locs[i] = gl->GetUniformLocation(p, uniforms[i]);
     return p;
 }
 
@@ -257,11 +258,11 @@ bool ensurePipeline() {
     g_entProgram = buildProgram(kWorldVS, kWorldFS, "world entities", entU, 6, g_entU);
     g_cubeProgram = buildProgram(kCubeVS, kCubeFS, "test cube", cubeU, 6, g_cubeU);
     if (!g_meshProgram || !g_entProgram || !g_cubeProgram) return false;
-    g_gl->GenVertexArrays(1, &g_meshVao);
-    g_gl->GenBuffers(1, &g_meshVbo);
-    g_gl->GenVertexArrays(1, &g_entVao);
-    g_gl->GenBuffers(1, &g_entVbo);
-    g_gl->GenTextures(1, &g_atlasTex);
+    gl->GenVertexArrays(1, &g_meshVao);
+    gl->GenBuffers(1, &g_meshVbo);
+    gl->GenVertexArrays(1, &g_entVao);
+    gl->GenBuffers(1, &g_entVbo);
+    glGenTextures(1, &g_atlasTex);
     g_pipeFailed = false;
     g_pipeReady = true;
     logf("world pipeline ready");
@@ -269,7 +270,7 @@ bool ensurePipeline() {
 }
 
 void uploadMesh() {
-    auto* h = static_cast<hn::WorldHeader*>(g_worldBase);
+    auto* h = reinterpret_cast<hn::WorldHeader*>(g_worldBase);
     uint64_t seq = std::atomic_ref<uint64_t>(h->meshSeq).load(std::memory_order_acquire);
     if (seq == g_meshSeq) return;
     uint32_t slot = hn::worldAcquire(h);
@@ -277,18 +278,18 @@ void uploadMesh() {
     uint32_t count = h->vertexCount[slot];
     if (count > hn::kWorldMaxVerts) count = 0;
     if (count > 0) {
-        g_gl->BindBuffer(GL_ARRAY_BUFFER, g_meshVbo);
-        g_gl->BufferData(GL_ARRAY_BUFFER, (GLsizeiptr)count * sizeof(hn::WorldVertex), hn::worldSlot(g_worldBase, slot), GL_STREAM_DRAW);
-        g_gl->BindVertexArray(g_meshVao);
-        g_gl->BindBuffer(GL_ARRAY_BUFFER, g_meshVbo);
+        gl->BindBuffer(GL_ARRAY_BUFFER, g_meshVbo);
+        gl->BufferData(GL_ARRAY_BUFFER, (GLsizeiptr)count * sizeof(hn::WorldVertex), hn::worldSlot(g_worldBase, slot), GL_STREAM_DRAW);
+        gl->BindVertexArray(g_meshVao);
+        gl->BindBuffer(GL_ARRAY_BUFFER, g_meshVbo);
         const GLsizei stride = sizeof(hn::WorldVertex);
-        g_gl->VertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, (void*)0);
-        g_gl->EnableVertexAttribArray(0);
-        g_gl->VertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, stride, (void*)(3 * sizeof(float)));
-        g_gl->EnableVertexAttribArray(1);
-        g_gl->VertexAttribPointer(2, 4, GL_UNSIGNED_BYTE, GL_TRUE, stride, (void*)(5 * sizeof(float)));
-        g_gl->EnableVertexAttribArray(2);
-        g_gl->BindVertexArray(0);
+        gl->VertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, (void*)0);
+        gl->EnableVertexAttribArray(0);
+        gl->VertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, stride, (void*)(3 * sizeof(float)));
+        gl->EnableVertexAttribArray(1);
+        gl->VertexAttribPointer(2, 4, GL_UNSIGNED_BYTE, GL_TRUE, stride, (void*)(5 * sizeof(float)));
+        gl->EnableVertexAttribArray(2);
+        gl->BindVertexArray(0);
     }
     hn::worldRelease(h);
     g_meshSeq = seq;
@@ -297,13 +298,13 @@ void uploadMesh() {
 }
 
 void uploadAtlas() {
-    auto* h = static_cast<hn::WorldHeader*>(g_worldBase);
+    auto* h = reinterpret_cast<hn::WorldHeader*>(g_worldBase);
     uint64_t seq = std::atomic_ref<uint64_t>(h->atlasSeq).load(std::memory_order_acquire);
     if (seq == g_atlasSeq || h->atlasW == 0 || h->atlasH == 0 || h->atlasW > hn::kWorldAtlasMax || h->atlasH > hn::kWorldAtlasMax) return;
     g_atlasSeq = seq;
     g_atlasW = h->atlasW;
     g_atlasH = h->atlasH;
-    g_gl->ActiveTexture(GL_TEXTURE0);
+    gl->ActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, g_atlasTex);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, (GLsizei)g_atlasW, (GLsizei)g_atlasH, 0, GL_RGBA, GL_UNSIGNED_BYTE, hn::worldAtlas(g_worldBase));
@@ -315,7 +316,7 @@ void uploadAtlas() {
 }
 
 void uploadEntities() {
-    auto* h = static_cast<hn::WorldHeader*>(g_worldBase);
+    auto* h = reinterpret_cast<hn::WorldHeader*>(g_worldBase);
     uint64_t seq = std::atomic_ref<uint64_t>(h->entSeq).load(std::memory_order_acquire);
     if (seq == g_entSeq) return;
     uint32_t slot = hn::worldAcquireCtl(h->entCtl);
@@ -323,18 +324,18 @@ void uploadEntities() {
     uint32_t nb = h->entBatchCount[slot], nv = h->entVertexCount[slot];
     if (nb > hn::kWorldMaxBatches || nv > hn::kWorldEntMaxVerts) nb = nv = 0;
     if (nv > 0) {
-        g_gl->BindBuffer(GL_ARRAY_BUFFER, g_entVbo);
-        g_gl->BufferData(GL_ARRAY_BUFFER, (GLsizeiptr)nv * sizeof(hn::WorldVertex), hn::worldEntVerts(g_worldBase, slot), GL_STREAM_DRAW);
-        g_gl->BindVertexArray(g_entVao);
-        g_gl->BindBuffer(GL_ARRAY_BUFFER, g_entVbo);
+        gl->BindBuffer(GL_ARRAY_BUFFER, g_entVbo);
+        gl->BufferData(GL_ARRAY_BUFFER, (GLsizeiptr)nv * sizeof(hn::WorldVertex), hn::worldEntVerts(g_worldBase, slot), GL_STREAM_DRAW);
+        gl->BindVertexArray(g_entVao);
+        gl->BindBuffer(GL_ARRAY_BUFFER, g_entVbo);
         const GLsizei stride = sizeof(hn::WorldVertex);
-        g_gl->VertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, (void*)0);
-        g_gl->EnableVertexAttribArray(0);
-        g_gl->VertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, stride, (void*)(3 * sizeof(float)));
-        g_gl->EnableVertexAttribArray(1);
-        g_gl->VertexAttribPointer(2, 4, GL_UNSIGNED_BYTE, GL_TRUE, stride, (void*)(5 * sizeof(float)));
-        g_gl->EnableVertexAttribArray(2);
-        g_gl->BindVertexArray(0);
+        gl->VertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, (void*)0);
+        gl->EnableVertexAttribArray(0);
+        gl->VertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, stride, (void*)(3 * sizeof(float)));
+        gl->EnableVertexAttribArray(1);
+        gl->VertexAttribPointer(2, 4, GL_UNSIGNED_BYTE, GL_TRUE, stride, (void*)(5 * sizeof(float)));
+        gl->EnableVertexAttribArray(2);
+        gl->BindVertexArray(0);
     }
     if (nb > 0) std::memcpy(g_batches, hn::worldEntBatches(g_worldBase, slot), size_t(nb) * sizeof(hn::WorldBatch));
     for (int i = 0; i < 3; ++i) g_entOrigin[i] = h->entOrigin[slot][i];
@@ -347,7 +348,7 @@ void uploadEntities() {
 
 // Entity textures (world channel v2): each id is uploaded once, as it first appears.
 void uploadTextures() {
-    auto* h = static_cast<hn::WorldHeader*>(g_worldBase);
+    auto* h = reinterpret_cast<hn::WorldHeader*>(g_worldBase);
     uint32_t n = std::atomic_ref<uint32_t>(h->texCount).load(std::memory_order_acquire);
     if (n > hn::kWorldMaxTextures) n = hn::kWorldMaxTextures;
     const hn::WorldTexture* table = hn::worldTextures(g_worldBase);
@@ -358,8 +359,8 @@ void uploadTextures() {
             logf("texture entry %u invalid (id %u %ux%u)", g_texSeen, t.id, t.width, t.height);
             continue;
         }
-        if (!g_tex[t.id]) g_gl->GenTextures(1, &g_tex[t.id]);
-        g_gl->ActiveTexture(GL_TEXTURE0);
+        if (!g_tex[t.id]) glGenTextures(1, &g_tex[t.id]);
+        gl->ActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, g_tex[t.id]);
         glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, (GLsizei)t.width, (GLsizei)t.height, 0, GL_RGBA, GL_UNSIGNED_BYTE, hn::worldTexHeap(g_worldBase) + t.offset);
@@ -379,7 +380,7 @@ bool ensureOurTarget(uint32_t w, uint32_t h) {
     if (g_ourFbo) glDeleteFramebuffers(1, &g_ourFbo);
     g_ourFbo = g_ourDepthTex = g_ourDepthColor = 0;
     glGenFramebuffers(1, &g_ourFbo);
-    g_gl->BindFramebuffer(GL_FRAMEBUFFER, g_ourFbo);
+    gl->BindFramebuffer(GL_FRAMEBUFFER, g_ourFbo);
     glGenTextures(1, &g_ourDepthColor);
     glBindTexture(GL_TEXTURE_2D, g_ourDepthColor);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, (GLsizei)w, (GLsizei)h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
@@ -391,7 +392,7 @@ bool ensureOurTarget(uint32_t w, uint32_t h) {
     glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, (GLsizei)w, (GLsizei)h, 0, GL_DEPTH_COMPONENT, GL_FLOAT, nullptr);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, g_ourDepthTex, 0);
     bool ok = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
-    g_gl->BindFramebuffer(GL_FRAMEBUFFER, 0);
+    gl->BindFramebuffer(GL_FRAMEBUFFER, 0);
     if (!ok) {
         logf("world layer: off-screen target %ux%u failed", w, h);
         return false;
@@ -459,11 +460,11 @@ void install(GLFns* gl, const char* exeDir, LogFn log) {
 
 void releaseAll() {
     if (g_gl) {
-        if (g_meshVbo) g_gl->DeleteBuffers(1, &g_meshVbo);
-        if (g_entVbo) g_gl->DeleteBuffers(1, &g_entVbo);
-        if (g_meshVao) g_gl->DeleteVertexArrays(1, &g_meshVao);
-        if (g_entVao) g_gl->DeleteVertexArrays(1, &g_entVao);
-        for (uint32_t i = 0; i < kMaxTextureId; ++i) if (g_tex[i]) g_gl->DeleteTextures(1, &g_tex[i]);
+        if (g_meshVbo) gl->DeleteBuffers(1, &g_meshVbo);
+        if (g_entVbo) gl->DeleteBuffers(1, &g_entVbo);
+        if (g_meshVao) gl->DeleteVertexArrays(1, &g_meshVao);
+        if (g_entVao) gl->DeleteVertexArrays(1, &g_entVao);
+        for (uint32_t i = 0; i < kMaxTextureId; ++i) if (g_tex[i]) glDeleteTextures(1, &g_tex[i]);
         std::memset(g_tex, 0, sizeof(g_tex));
     }
     g_texSeen = 0;
@@ -474,12 +475,13 @@ void releaseAll() {
     g_atlasSeq = 0;
 }
 
-void draw(GLFns* gl, unsigned w, unsigned h) {
-    if (g_disabled || !g_installed || !gl || w == 0 || h == 0) return;
+void draw(GLFns* glPtr, unsigned w, unsigned h) {
+    (void)glPtr;   // the table comes from hn_gfx (glFns()); the parameter only matches the Windows signature
+    if (g_disabled || !g_installed || !g_gl || w == 0 || h == 0) return;
     ++g_frame;
     if (g_frame == 1 || g_frame % 30 == 0) pollFiles();
     if (!openWorld()) return;
-    auto* wh = static_cast<hn::WorldHeader*>(g_worldBase);
+    auto* wh = reinterpret_cast<hn::WorldHeader*>(g_worldBase);
     if (wh->magic != hn::kWorldMagic || wh->version != hn::kWorldVersion) return;
     uploadAtlas();
     uploadMesh();
@@ -524,18 +526,18 @@ void draw(GLFns* gl, unsigned w, unsigned h) {
     glDepthFunc(GL_LESS);
     glDepthMask(GL_TRUE);
     glViewport(0, 0, (GLsizei)w, (GLsizei)h);
-    gl.ActiveTexture(GL_TEXTURE0);
+    gl->ActiveTexture(GL_TEXTURE0);
 
     // 1. Our depth buffer, with the blocks and entities in it.
     if ((wantMesh || wantEnt) && ensureOurTarget(w, h)) {
-        g_gl->BindFramebuffer(GL_FRAMEBUFFER, g_ourFbo);
+        gl->BindFramebuffer(GL_FRAMEBUFFER, g_ourFbo);
         glClearColor(0, 0, 0, 0);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         glEnable(GL_BLEND);
-        if (gl.BlendFuncSeparate) gl.BlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+        if (gl->BlendFuncSeparate) gl->BlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
         else glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         if (wantMesh) {
-            gl.UseProgram(g_meshProgram);
+            gl->UseProgram(g_meshProgram);
             setCamera(g_meshU, pos, f, r, u, proj);
             glUniform4f(g_meshU[5], mc[0], mc[1], 0, 0);
             glBindTexture(GL_TEXTURE_2D, g_atlasTex);
@@ -543,10 +545,10 @@ void draw(GLFns* gl, unsigned w, unsigned h) {
             glDrawArrays(GL_TRIANGLES, 0, (GLsizei)g_meshVerts);
         }
         if (wantEnt) {
-            gl.UseProgram(g_entProgram);
+            gl->UseProgram(g_entProgram);
             setCamera(g_entU, pos, f, r, u, proj);
             glUniform4f(g_entU[5], mc[0], mc[1], 0, 0);
-            glUniform3f(g_gl->GetUniformLocation(g_entProgram, "entOrigin"), (float)g_entOrigin[0], (float)g_entOrigin[1], (float)g_entOrigin[2]);
+            glUniform3f(gl->GetUniformLocation(g_entProgram, "entOrigin"), (float)g_entOrigin[0], (float)g_entOrigin[1], (float)g_entOrigin[2]);
             glBindVertexArray(g_entVao);
             // Cutout first, then translucent: blended, but still writing depth, like Minecraft's entity_translucent.
             for (int pass = 0; pass < 2; ++pass) {
@@ -563,16 +565,16 @@ void draw(GLFns* gl, unsigned w, unsigned h) {
         // 2. Blit that layer into the game's back buffer (premultiplied, as the layer was drawn over a transparent
         //    clear). The blocks keep their own depth, so they hide each other; the game's geometry is not tested
         //    against yet (no scene depth source on this build).
-        g_gl->BindFramebuffer(GL_FRAMEBUFFER, (GLuint)prevFbo);
-        g_gl->BindFramebuffer(GL_READ_FRAMEBUFFER, g_ourFbo);
-        g_gl->BindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)prevFbo);
-        g_gl->BlitFramebuffer(0, 0, (GLint)w, (GLint)h, 0, 0, (GLint)w, (GLint)h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
-        g_gl->BindFramebuffer(GL_FRAMEBUFFER, (GLuint)prevFbo);
+        gl->BindFramebuffer(GL_FRAMEBUFFER, (GLuint)prevFbo);
+        gl->BindFramebuffer(GL_READ_FRAMEBUFFER, g_ourFbo);
+        gl->BindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)prevFbo);
+        gl->BlitFramebuffer(0, 0, (GLint)w, (GLint)h, 0, 0, (GLint)w, (GLint)h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        gl->BindFramebuffer(GL_FRAMEBUFFER, (GLuint)prevFbo);
     }
 
     // 3. The F9 test cube, straight into the game's frame.
     if (g_cube.on) {
-        gl.UseProgram(g_cubeProgram);
+        gl->UseProgram(g_cubeProgram);
         setCamera(g_cubeU, pos, f, r, u, proj);
         glUniform4f(g_cubeU[5], g_cube.x, g_cube.y, g_cube.z, g_cube.size);
         glBindVertexArray(g_meshVao);
@@ -581,10 +583,10 @@ void draw(GLFns* gl, unsigned w, unsigned h) {
 
     // Put the game's state back.
     glUseProgram((GLuint)prevProgram);
-    if (gl.BindVertexArray) gl.BindVertexArray((GLuint)prevVao);
-    gl.ActiveTexture((GLenum)prevActive);
+    if (gl->BindVertexArray) gl->BindVertexArray((GLuint)prevVao);
+    gl->ActiveTexture((GLenum)prevActive);
     glBindTexture(GL_TEXTURE_2D, (GLuint)prevTex);
-    g_gl->BindFramebuffer(GL_FRAMEBUFFER, (GLuint)prevFbo);
+    gl->BindFramebuffer(GL_FRAMEBUFFER, (GLuint)prevFbo);
     glViewport(prevViewport[0], prevViewport[1], prevViewport[2], prevViewport[3]);
     glDepthMask(prevDepthMask);
     if (prevBlend) glEnable(GL_BLEND); else glDisable(GL_BLEND);

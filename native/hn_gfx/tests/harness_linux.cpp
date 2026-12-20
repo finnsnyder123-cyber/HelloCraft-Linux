@@ -19,7 +19,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <thread>
 #include <unistd.h>
 
 #include <GL/gl.h>
@@ -34,28 +33,17 @@ const int kWidth = 640, kHeight = 480;
 const int SQ_X0 = 100, SQ_X1 = 300, SQ_Y0 = 250, SQ_Y1 = 400;   // image coordinates, rows from the bottom here
 
 hn::OverlayMapping g_overlay;
-std::atomic<bool> g_stop{false};
 std::atomic<unsigned> g_published{0};
 
-// Minecraft's side: publish the same test frame as fast as the host asks for a new size.
-void publisher() {
-    if (!g_overlay.open()) {
-        std::printf("harness: cannot open overlay mapping\n");
-        return;
-    }
-    uint32_t frameId = 0;
-    while (!g_stop.load()) {
+// Minecraft's side: publish the same test frame; called from the render loop, so no thread is needed.
+void publishOnce() {
+    static uint32_t frameId = 0;
+    {
         uint32_t w = std::atomic_ref<uint32_t>(g_overlay.header()->hostViewportW).load(std::memory_order_relaxed);
         uint32_t h = std::atomic_ref<uint32_t>(g_overlay.header()->hostViewportH).load(std::memory_order_acquire);
-        if (w == 0 || h == 0 || w > hn::kOverlayMaxW || h > hn::kOverlayMaxH) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(5));
-            continue;
-        }
+        if (w == 0 || h == 0 || w > hn::kOverlayMaxW || h > hn::kOverlayMaxH) return;
         uint32_t slot = hn::overlayPickWriteSlot(g_overlay.header());
-        if (slot == hn::kOverlayNone) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(5));
-            continue;
-        }
+        if (slot == hn::kOverlayNone) return;
         uint8_t* px = hn::overlayPixels(g_overlay.base, slot);
         std::memset(px, 0, size_t(w) * h * 4);
         for (uint32_t y = SQ_Y0; y < (uint32_t)SQ_Y1 && y < h; ++y) {
@@ -74,7 +62,6 @@ void publisher() {
         sh.frameId = ++frameId;
         hn::overlayPublish(g_overlay.header(), slot);
         g_published.fetch_add(1);
-        std::this_thread::sleep_for(std::chrono::milliseconds(16));
     }
 }
 
@@ -118,15 +105,25 @@ int main(int argc, char** argv) {
     }
     // hn_gfx attaches on the first make-current; give it the moment its preload library waits for, then go on.
     std::printf("harness: GL %s / %s\n", (const char*)glGetString(GL_VERSION), (const char*)glGetString(GL_RENDERER));
-    std::this_thread::sleep_for(std::chrono::seconds(2));
+    usleep(2 * 1000 * 1000);   // hn_preload waits 1.5 s after the first make-current before it attaches
 
-    std::thread pub(publisher);
+    if (!g_overlay.open()) {
+        std::printf("harness: cannot open overlay mapping\n");
+        return 2;
+    }
+    // Read what actually reaches the window, not the buffer we clear: the overlay is drawn during glXSwapBuffers,
+    // so after a swap the front buffer holds the finished frame.
+    glReadBuffer(GL_FRONT);
     int ok = 0, checked = 0;
     for (int i = 0; i < frames; ++i) {
+        publishOnce();                     // Minecraft's frame for this host frame
+        glReadBuffer(GL_BACK);
         glViewport(0, 0, kWidth, kHeight);
         glClearColor(0.0f, 0.0f, 1.0f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT);
-        if (i >= 10) {                       // after hn_gfx had a few frames to open the mapping
+        glXSwapBuffers(dpy, win);          // hn_gfx draws the overlay here
+        glReadBuffer(GL_FRONT);            // ... so it is in the front buffer now
+        if (i >= 10) {
             unsigned char px[4], lo[4];
             glReadPixels(SQ_X0 + 50, SQ_Y0 + 50, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, px);   // inside the square
             glReadPixels(SQ_X0 + 50, 50, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, lo);            // lower half: blue
@@ -140,12 +137,9 @@ int main(int argc, char** argv) {
                             lo[0], lo[1], lo[2], lo[3]);
             }
         }
-        glXSwapBuffers(dpy, win);
         while (XPending(dpy)) { XEvent ev; XNextEvent(dpy, &ev); }
-        std::this_thread::sleep_for(std::chrono::milliseconds(16));
+        usleep(16 * 1000);
     }
-    g_stop = true;
-    pub.join();
     glXMakeCurrent(dpy, None, nullptr);
     glXDestroyContext(dpy, ctx);
     XDestroyWindow(dpy, win);

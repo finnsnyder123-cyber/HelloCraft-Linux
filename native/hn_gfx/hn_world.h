@@ -19,6 +19,9 @@ void draw(ID3D11DeviceContext1* ctx, ID3D11RenderTargetView* rtv, unsigned w, un
 void endFrame();
 #else
 // ---- Linux (OpenGL): the GL functions hn_gfx uses, loaded once through glXGetProcAddress ----
+#ifndef GL_GLEXT_PROTOTYPES
+#define GL_GLEXT_PROTOTYPES 1     // glGenFramebuffers, glBindVertexArray, ... are plain functions here, as the code calls them
+#endif
 #include <GL/gl.h>
 #include <GL/glext.h>
 struct GLFns {
@@ -32,8 +35,6 @@ struct GLFns {
     PFNGLVERTEXATTRIBPOINTERPROC VertexAttribPointer;
     PFNGLENABLEVERTEXATTRIBARRAYPROC EnableVertexAttribArray;
     PFNGLDISABLEVERTEXATTRIBARRAYPROC DisableVertexAttribArray;
-    PFNGLGENTEXTURESPROC GenTextures;
-    PFNGLDELETETEXTURESPROC DeleteTextures;
     PFNGLCREATESHADERPROC CreateShader;
     PFNGLSHADERSOURCEPROC ShaderSource;
     PFNGLCOMPILESHADERPROC CompileShader;
@@ -52,6 +53,7 @@ struct GLFns {
     PFNGLUNIFORM4FPROC Uniform4f;
     PFNGLACTIVETEXTUREPROC ActiveTexture;
     PFNGLBLENDFUNCSEPARATEPROC BlendFuncSeparate;
+    PFNGLBLENDEQUATIONSEPARATEPROC BlendEquationSeparate;
     PFNGLBINDFRAMEBUFFERPROC BindFramebuffer;
     PFNGLBLITFRAMEBUFFERPROC BlitFramebuffer;
 };

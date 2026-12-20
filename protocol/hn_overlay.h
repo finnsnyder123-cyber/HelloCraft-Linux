@@ -145,7 +145,7 @@ struct OverlayMapping {
     HANDLE hMap = nullptr;
     uint8_t* base = nullptr;
     bool created = false;
-    bool open(const char* name = kOverlayMappingName) {
+    bool open(const char* name = hn::overlayMappingName()) {
         hMap = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, (DWORD)(uint64_t(kOverlayMappingBytes) >> 32),
                                   (DWORD)(kOverlayMappingBytes & 0xFFFFFFFFu), name);
         if (!hMap) return false;
@@ -172,7 +172,7 @@ struct OverlayMapping {
     Shm shm;
     uint8_t* base = nullptr;
     bool created = false;
-    bool open(const char* name = kOverlayMappingName) {
+    bool open(const char* name = hn::overlayMappingName()) {
         if (!shm.open(name, kOverlayMappingBytes)) return false;
         base = shm.base;
         created = shm.created;

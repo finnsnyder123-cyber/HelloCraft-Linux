@@ -10,6 +10,30 @@ how to start it all. If you only want the short version, jump to [Quick start](#
 
 ## Quick start
 
+### From the AppImage (one file, nothing to build)
+
+Download `HelloCraft-1.0.0-x86_64.AppImage` from the
+[releases page](https://github.com/finnsnyder123-cyber/HelloCraft-Linux/releases) and make it executable:
+
+```bash
+chmod +x HelloCraft-1.0.0-x86_64.AppImage
+./HelloCraft-1.0.0-x86_64.AppImage            # = install: finds Hello Neighbor, installs the mod files
+./HelloCraft-1.0.0-x86_64.AppImage play       # starts the bridge, then Hello Neighbor under Proton
+./HelloCraft-1.0.0-x86_64.AppImage verify     # checks the bundled libraries, bridge, Lua mod and X11/GL
+./HelloCraft-1.0.0-x86_64.AppImage doctor     # what this machine has: game, Proton, Prism, Java, X11
+./HelloCraft-1.0.0-x86_64.AppImage uninstall  # takes the mod back out of the game folder
+```
+
+The image carries the built `hn_gfx.so`, `hn_preload.so` and `hn_bridge`, the Lua mod, the Minecraft mod jar with
+Fabric API, and the sources - so `install` can rebuild the native pieces on a machine that has its own headers. It
+writes only into the Hello Neighbor folder and `settings.ini`; nothing is installed system-wide and no root is needed.
+On SteamOS without FUSE, run it unpacked instead: `./HelloCraft-1.0.0-x86_64.AppImage --appimage-extract && ./squashfs-root/AppRun install`.
+
+To build the image yourself: `./packaging/build_appimage.sh` (it fetches the Steam runtime sysroot once, ~1.2 GB,
+because a plain SteamOS image has no development headers; `--no-download` uses what is already in `packaging/.cache`).
+
+### From a checkout
+
 ```bash
 git clone https://github.com/finnsnyder123-cyber/HelloCraft-Linux
 cd HelloCraft-Linux

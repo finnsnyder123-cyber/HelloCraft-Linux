@@ -30,7 +30,7 @@ namespace hnpipe {
 /** The folder the sockets live in: $HNCRAFT_RUNTIME_DIR, else runtimeDir() (see hn_platform.h). */
 inline const char* socketDir() {
     const char* env = std::getenv("HNCRAFT_RUNTIME_DIR");
-    return (env && *env) ? env : runtimeDir();
+    return (env && *env) ? env : hn::runtimeDir();
 }
 
 /** Connects to a pipe someone is listening on (the client side of Conn). -1 / invalid on Windows: use CreateFileA. */

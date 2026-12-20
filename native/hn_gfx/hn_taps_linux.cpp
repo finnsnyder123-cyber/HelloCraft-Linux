@@ -22,6 +22,7 @@
 #include <unistd.h>
 
 #include "../../protocol/hn_overlay.h"
+#include "hn_input.h"
 
 namespace {
 
@@ -163,18 +164,17 @@ void sendTap(int kind, int slot, bool down) {
 }  // namespace
 
 // Called by hninput::pumpTaps() once per game frame.
-void pumpTapsX11(Display* dpy, Window gameWindow, LogFn log) {
+extern "C" void pumpTapsX11(Display* dpy, Window gameWindow, LogFn log) {
     (void)gameWindow;
     if (!g_dpy) {
         g_dpy = dpy;
         g_log = log;
-        g_xtestOk = XQueryExtension(g_dpy, "XTEST", &g_xtestEvent, &g_xtestError) &&
-                    XTestQueryExtension(g_dpy, &g_xtestEvent, &g_xtestError, &g_xtestMajor, &g_xtestMinor);
+        int eventBase = 0, errorBase = 0;
+        g_xtestOk = XTestQueryExtension(g_dpy, &eventBase, &errorBase, &g_xtestMajor, &g_xtestMinor) && g_xtestMajor > 0;
         if (!g_xtestOk && g_log) g_log("input: the X server has no XTEST extension; Minecraft's taps cannot be sent");
     }
     // The overlay base is set by hn_input_linux.cpp's install(); read it from there.
-    extern "C" uint8_t* hnInputOverlayBase();
-    g_base = hnInputOverlayBase();
+    g_base = hninput::overlayBase();
     if (!g_base || !g_dpy) return;
     hn::OverlayHeader* hd = (hn::OverlayHeader*)g_base;
     if (--g_keysFrames <= 0) {

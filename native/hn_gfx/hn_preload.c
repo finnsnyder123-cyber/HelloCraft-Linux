@@ -17,6 +17,9 @@
 // GL context is made current, and its hn_gfx_install() entry point is called. If anything is missing we log it to
 // hn_gfx_preload.log and stay out of the way: the game runs normally, just without the mod's drawing.
 #define _GNU_SOURCE
+/* This library exists to be called from outside (the game's calls and hn_gfx's dlsym): keep its symbols visible even
+   when the build passes -fvisibility=hidden. */
+#pragma GCC visibility push(default)
 #include <dlfcn.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -34,8 +37,8 @@ typedef Bool (*MakeCurrentFn)(Display*, GLXDrawable, GLXContext);
 typedef GLXFBConfig* (*ChooseFBConfigFn)(Display*, int, const int*, int*);
 typedef int (*GetFBConfigAttribFn)(Display*, GLXFBConfig, int, int*);
 typedef XVisualInfo* (*GetVisualFn)(Display*, GLXFBConfig);
-typedef void* (*GetProcAddressFn)(const unsigned char*);
-typedef void* (*GetProcAddressARBFn)(const unsigned char*);
+typedef __GLXextFuncPtr (*GetProcAddressFn)(const GLubyte*);
+typedef __GLXextFuncPtr (*GetProcAddressARBFn)(const GLubyte*);
 
 static SwapFn real_swap;
 static MakeCurrentFn real_make_current;
@@ -254,14 +257,16 @@ XVisualInfo* glXGetVisualFromFBConfig(Display* dpy, GLXFBConfig config) {
     return real_visual(dpy, config);
 }
 
-void* glXGetProcAddress(const unsigned char* name) {
+__GLXextFuncPtr glXGetProcAddress(const GLubyte* name) {
     resolve();
     if (!real_get_proc) return NULL;
     return real_get_proc(name);
 }
 
-void* glXGetProcAddressARB(const unsigned char* name) {
+__GLXextFuncPtr glXGetProcAddressARB(const GLubyte* name) {
     resolve();
     if (!real_get_proc_arb) return NULL;
     return real_get_proc_arb(name);
 }
+
+#pragma GCC visibility pop

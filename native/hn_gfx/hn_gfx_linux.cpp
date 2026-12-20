@@ -33,6 +33,7 @@
 #include <chrono>
 #include <cstdarg>
 #include <cstdio>
+#include <dlfcn.h>
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
@@ -102,8 +103,6 @@ struct GL {
     PFNGLVERTEXATTRIBPOINTERPROC VertexAttribPointer = nullptr;
     PFNGLENABLEVERTEXATTRIBARRAYPROC EnableVertexAttribArray = nullptr;
     PFNGLDISABLEVERTEXATTRIBARRAYPROC DisableVertexAttribArray = nullptr;
-    PFNGLGENTEXTURESPROC GenTextures = nullptr;
-    PFNGLDELETETEXTURESPROC DeleteTextures = nullptr;
     PFNGLCREATESHADERPROC CreateShader = nullptr;
     PFNGLSHADERSOURCEPROC ShaderSource = nullptr;
     PFNGLCOMPILESHADERPROC CompileShader = nullptr;
@@ -123,6 +122,7 @@ struct GL {
     PFNGLUNIFORM2FPROC Uniform2f = nullptr;
     PFNGLACTIVETEXTUREPROC ActiveTexture = nullptr;
     PFNGLBLENDFUNCSEPARATEPROC BlendFuncSeparate = nullptr;
+    PFNGLBLENDEQUATIONSEPARATEPROC BlendEquationSeparate = nullptr;
     PFNGLBINDFRAMEBUFFERPROC BindFramebuffer = nullptr;
     PFNGLBLITFRAMEBUFFERPROC BlitFramebuffer = nullptr;
     bool ok = false;
@@ -132,46 +132,56 @@ struct GL {
         fn = reinterpret_cast<T>(glXGetProcAddressARB(reinterpret_cast<const GLubyte*>(name)));
         if (!fn) logf("GL function %s missing", name);
     }
+    // Core GL entry points from the linked libGL: used when glXGetProcAddress does not hand them out.
+    static void* direct(const char* name) {
+        static void* h = dlopen("libGL.so.1", RTLD_LAZY | RTLD_NOLOAD);
+        return h ? dlsym(h, name) : nullptr;
+    }
+    template <class T>
+    void getCore(T& fn, const char* name) {
+        fn = reinterpret_cast<T>(glXGetProcAddressARB(reinterpret_cast<const GLubyte*>(name)));
+        if (!fn) fn = reinterpret_cast<T>(direct(name));
+        if (!fn) logf("GL function %s missing", name);
+    }
 
     bool load() {
         if (ok) return true;
-        get(GenVertexArrays, "glGenVertexArrays");
-        get(BindVertexArray, "glBindVertexArray");
-        get(DeleteVertexArrays, "glDeleteVertexArrays");
-        get(GenBuffers, "glGenBuffers");
-        get(BindBuffer, "glBindBuffer");
-        get(BufferData, "glBufferData");
-        get(DeleteBuffers, "glDeleteBuffers");
-        get(VertexAttribPointer, "glVertexAttribPointer");
-        get(EnableVertexAttribArray, "glEnableVertexAttribArray");
-        get(DisableVertexAttribArray, "glDisableVertexAttribArray");
-        get(GenTextures, "glGenTextures");
-        get(DeleteTextures, "glDeleteTextures");
-        get(CreateShader, "glCreateShader");
-        get(ShaderSource, "glShaderSource");
-        get(CompileShader, "glCompileShader");
-        get(GetShaderiv, "glGetShaderiv");
-        get(GetShaderInfoLog, "glGetShaderInfoLog");
-        get(CreateProgram, "glCreateProgram");
-        get(AttachShader, "glAttachShader");
-        get(LinkProgram, "glLinkProgram");
-        get(GetProgramiv, "glGetProgramiv");
-        get(GetProgramInfoLog, "glGetProgramInfoLog");
-        get(DeleteShader, "glDeleteShader");
-        get(DeleteProgram, "glDeleteProgram");
-        get(UseProgram, "glUseProgram");
-        get(GetUniformLocation, "glGetUniformLocation");
+        getCore(GenVertexArrays, "glGenVertexArrays");
+        getCore(BindVertexArray, "glBindVertexArray");
+        getCore(DeleteVertexArrays, "glDeleteVertexArrays");
+        getCore(GenBuffers, "glGenBuffers");
+        getCore(BindBuffer, "glBindBuffer");
+        getCore(BufferData, "glBufferData");
+        getCore(DeleteBuffers, "glDeleteBuffers");
+        getCore(VertexAttribPointer, "glVertexAttribPointer");
+        getCore(EnableVertexAttribArray, "glEnableVertexAttribArray");
+        getCore(DisableVertexAttribArray, "glDisableVertexAttribArray");
+        getCore(CreateShader, "glCreateShader");
+        getCore(ShaderSource, "glShaderSource");
+        getCore(CompileShader, "glCompileShader");
+        getCore(GetShaderiv, "glGetShaderiv");
+        getCore(GetShaderInfoLog, "glGetShaderInfoLog");
+        getCore(CreateProgram, "glCreateProgram");
+        getCore(AttachShader, "glAttachShader");
+        getCore(LinkProgram, "glLinkProgram");
+        getCore(GetProgramiv, "glGetProgramiv");
+        getCore(GetProgramInfoLog, "glGetProgramInfoLog");
+        getCore(DeleteShader, "glDeleteShader");
+        getCore(DeleteProgram, "glDeleteProgram");
+        getCore(UseProgram, "glUseProgram");
+        getCore(GetUniformLocation, "glGetUniformLocation");
         get(Uniform1i, "glUniform1i");
         get(Uniform4f, "glUniform4f");
         get(Uniform2f, "glUniform2f");
-        get(ActiveTexture, "glActiveTexture");
-        get(BlendFuncSeparate, "glBlendFuncSeparate");
-        get(BindFramebuffer, "glBindFramebuffer");
-        get(BlitFramebuffer, "glBlitFramebuffer");
+        getCore(ActiveTexture, "glActiveTexture");
+        getCore(BlendFuncSeparate, "glBlendFuncSeparate");
+        getCore(BlendEquationSeparate, "glBlendEquationSeparate");
+        getCore(BindFramebuffer, "glBindFramebuffer");
+        getCore(BlitFramebuffer, "glBlitFramebuffer");
         ok = GenVertexArrays && BindVertexArray && GenBuffers && BindBuffer && BufferData && VertexAttribPointer &&
              EnableVertexAttribArray && CreateShader && ShaderSource && CompileShader && GetShaderiv && CreateProgram &&
              AttachShader && LinkProgram && GetProgramiv && UseProgram && GetUniformLocation && Uniform1i &&
-             ActiveTexture && GenTextures;
+             ActiveTexture && glGenTextures && BlendEquationSeparate;
         return ok;
     }
 } gl;
@@ -279,9 +289,9 @@ bool updateOverlay(uint32_t w, uint32_t h) {
     if (!g_overlay.base) {
         if (g_overlayOpenFailed) return false;
         const char* name = std::getenv("HN_GFX_OVERLAY_NAME");
-        if (!g_overlay.open(name && *name ? name : hn::overlayName())) {
+        if (!g_overlay.open(name && *name ? name : hn::overlayMappingName())) {
             g_overlayOpenFailed = true;
-            logf("cannot open overlay mapping %s", hn::overlayName());
+            logf("cannot open overlay mapping %s", hn::overlayMappingName());
             return false;
         }
         if (!g_overlay.created && g_overlay.ready() && g_overlay.header()->version != hn::kOverlayVersion) {
@@ -315,7 +325,7 @@ bool updateOverlay(uint32_t w, uint32_t h) {
     if (slot == hn::kOverlayNone) return g_overlayTex != 0;
     const hn::OverlaySlot& s = hd->slots[slot];
     if (s.frameId != g_ovFrameId && s.width > 0 && s.height > 0 && s.width <= hn::kOverlayMaxW && s.height <= hn::kOverlayMaxH) {
-        if (!g_overlayTex) gl.GenTextures(1, &g_overlayTex);
+        if (!g_overlayTex) glGenTextures(1, &g_overlayTex);
         if (g_overlayTex == 0) {
             hn::overlayRelease(hd);
             return false;
@@ -375,12 +385,12 @@ void saveState(SavedState& s) {
 }
 
 void restoreState(const SavedState& s) {
-    glUseProgram((GLuint)s.program);
+    gl.UseProgram((GLuint)s.program);
     if (gl.BindVertexArray) gl.BindVertexArray((GLuint)s.vao);
     gl.ActiveTexture((GLenum)s.activeTexture);
     glBindTexture(GL_TEXTURE_2D, (GLuint)s.tex2d);
     if (gl.BlendFuncSeparate) gl.BlendFuncSeparate((GLenum)s.blendSrcRgb, (GLenum)s.blendDstRgb, (GLenum)s.blendSrcA, (GLenum)s.blendDstA);
-    glBlendEquationSeparate((GLenum)s.blendEqRgb, (GLenum)s.blendEqA);
+    gl.BlendEquationSeparate((GLenum)s.blendEqRgb, (GLenum)s.blendEqA);
     glViewport(s.viewport[0], s.viewport[1], s.viewport[2], s.viewport[3]);
     glScissor(s.scissor[0], s.scissor[1], s.scissor[2], s.scissor[3]);
     if (s.blend) glEnable(GL_BLEND); else glDisable(GL_BLEND);
@@ -469,7 +479,7 @@ void hookSwap(Display* dpy, GLXDrawable drawable) {
             h = (uint32_t)wa.height;
         }
         bool overlay = updateOverlay(w, h);
-        hnworld::draw(&gl, w, h);      // blocks/entities of the world channel, if any
+        hnworld::draw(nullptr, w, h);   // blocks/entities of the world channel (it uses the same GL table), if any
         if (overlay) {
             SavedState s;
             saveState(s);
@@ -496,7 +506,28 @@ extern "C" __attribute__((visibility("default"))) void hn_gfx_install(void* real
         logf("hn_gfx.disable present: not drawing");
         g_disabled = true;
     }
-    if (gl.load()) hnworld::install(&gl, g_dir.c_str(), &logf);
+    if (gl.load()) {
+        // The world layer keeps the same entry points: copy the loaded table into its struct.
+        static hnworld::GLFns worldGl{};
+        worldGl.GenVertexArrays = gl.GenVertexArrays;         worldGl.BindVertexArray = gl.BindVertexArray;
+        worldGl.DeleteVertexArrays = gl.DeleteVertexArrays;   worldGl.GenBuffers = gl.GenBuffers;
+        worldGl.BindBuffer = gl.BindBuffer;                   worldGl.BufferData = gl.BufferData;
+        worldGl.DeleteBuffers = gl.DeleteBuffers;             worldGl.VertexAttribPointer = gl.VertexAttribPointer;
+        worldGl.EnableVertexAttribArray = gl.EnableVertexAttribArray;
+        worldGl.DisableVertexAttribArray = gl.DisableVertexAttribArray;
+        worldGl.CreateShader = gl.CreateShader;               worldGl.ShaderSource = gl.ShaderSource;
+        worldGl.CompileShader = gl.CompileShader;             worldGl.GetShaderiv = gl.GetShaderiv;
+        worldGl.GetShaderInfoLog = gl.GetShaderInfoLog;       worldGl.CreateProgram = gl.CreateProgram;
+        worldGl.AttachShader = gl.AttachShader;               worldGl.LinkProgram = gl.LinkProgram;
+        worldGl.GetProgramiv = gl.GetProgramiv;               worldGl.GetProgramInfoLog = gl.GetProgramInfoLog;
+        worldGl.DeleteShader = gl.DeleteShader;               worldGl.DeleteProgram = gl.DeleteProgram;
+        worldGl.UseProgram = gl.UseProgram;                   worldGl.GetUniformLocation = gl.GetUniformLocation;
+        worldGl.Uniform4f = gl.Uniform4f;
+        worldGl.ActiveTexture = gl.ActiveTexture;             worldGl.BlendFuncSeparate = gl.BlendFuncSeparate;
+        worldGl.BlendEquationSeparate = gl.BlendEquationSeparate;
+        worldGl.BindFramebuffer = gl.BindFramebuffer;         worldGl.BlitFramebuffer = gl.BlitFramebuffer;
+        hnworld::install(&worldGl, g_dir.c_str(), &logf);
+    }
     // From now on every swap comes through hookSwap (hn_preload.c holds the pointer).
     extern void hn_preload_patch_swap(void*);
     hn_preload_patch_swap(reinterpret_cast<void*>(&hookSwap));

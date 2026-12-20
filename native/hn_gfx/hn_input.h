@@ -12,6 +12,9 @@ using LogFn = void (*)(const char* fmt, ...);
 // On Linux the display and window come from the GL context that is current when this is called; nothing to pass.
 bool install(uint8_t* overlayBase, LogFn log);
 
+// The overlay mapping this module was installed with (nullptr before install); hn_taps_linux.cpp reads hostTaps from it.
+uint8_t* overlayBase();
+
 // Called by the drawing hook every frame.
 void setMinecraftAlive(bool alive);        // false => every event passes straight to the game
 void setViewport(int w, int h);            // back-buffer size: cursor range

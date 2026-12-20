@@ -30,6 +30,10 @@
 #include "../../protocol/hn_overlay.h"
 
 namespace hninput {
+
+// hn_taps_linux.cpp: Minecraft's taps -> real X key/button events. C linkage so a hidden-visibility build keeps it.
+extern "C" void pumpTapsX11(Display* dpy, Window gameWindow, LogFn log);
+
 namespace {
 
 Display* g_dpy = nullptr;
@@ -45,6 +49,9 @@ std::atomic<bool> g_cursorVisible{false};
 bool g_wasScreenOpen = false;
 bool g_wasHostMenu = false;
 unsigned long long g_routed = 0, g_dropped = 0;
+
+bool screenOpen();
+bool moveKeysToMinecraft();
 
 // Keys Hello Neighbor always keeps: Esc, ` (console), F4 and F6-F12 (the mod's keys).
 bool hostKey(int hid) { return hid == 41 || hid == 53 || hid == 61 || (hid >= 63 && hid <= 69); }
@@ -148,7 +155,7 @@ void onMotion(XIRawEvent* raw) {
 }  // namespace
 
 // For hn_taps_linux.cpp (the tap pump needs the same mapping).
-extern "C" uint8_t* hnInputOverlayBase() { return g_base; }
+uint8_t* overlayBase() { return g_base; }
 
 bool install(uint8_t* overlayBase, LogFn log) {
     if (g_dpy) return true;
@@ -241,7 +248,6 @@ void pumpTaps() {
     // is a real XTEST key/button press - Unreal sees it exactly like a keyboard press. (Needs libXtst; without it
     // taps are logged as unavailable and everything else still works.)
     // (The tap code is shared with the Windows build in hn_taps_linux.cpp: keys from hn_keys.txt.)
-    extern void pumpTapsX11(Display*, Window, LogFn);
     pumpTapsX11(g_dpy, g_game, g_log);
 }
 
